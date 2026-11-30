@@ -77,8 +77,8 @@ def prepare_workflow(request: WorkflowRequest, *, project_root: Path):
         return prepare_export_workflow(request, project_root=root)
     registry, recipe, policy = _check(result, root)
     required = list(dict.fromkeys([*prepared['approval_required_step_ids'], *policy.approval_required_step_ids]))
-    if not policy.write_step_ids and any(s.skill not in {'inspect_vector', 'inspect_raster', 'inspect_csv', *PG_READS} for s in result.plan.steps):
-        raise InterfaceApiError('Direct read-only execution supports vector, raster and CSV inspection')
+    if not policy.write_step_ids and any(s.skill not in {'inspect_vector', 'inspect_raster', 'inspect_csv', 'count_points_by_region', 'measure_lines_by_region', 'measure_polygon_coverage', 'measure_vector_geometry', 'turf_analysis', *PG_READS} for s in result.plan.steps):
+        raise InterfaceApiError('This operation is unavailable for direct read-only execution')
     recipes = runtime_store_path(root, 'workflow-recipes')
     if recipes.is_symlink():
         raise InterfaceApiError('recipe root cannot be a symlink')
@@ -240,6 +240,7 @@ def _execute_inspections(review, root):
     from geoagent_harness.data.spatial.skills.inspect_vector.service import inspect_vector
     from geoagent_harness.data.spatial.skills.inspect_raster.service import inspect_raster
     from geoagent_harness.data.spatial.skills.inspect_raster.schemas import InspectRasterArguments
+    from geoagent_harness.data.spatial.skills.turf_analysis import TurfDependencyError
     destination = _inspection_root(root)
     record = dict(schema_version='1.0', run_id=uuid.uuid4().hex, plan_sha256=review['plan_sha256'],
                   plan_filename=review['plan_filename'], started_at=datetime.now(timezone.utc).isoformat(),
@@ -258,12 +259,13 @@ def _execute_inspections(review, root):
     if path.exists():
         raise InterfaceApiError('inspection attempt already exists')
     persist()
+    turf_results = {}
     try:
         for step in review['steps']:
             from geoagent_harness.platform.execution_control import checkpoint, progress
             checkpoint()
             progress(step['step_id'], step['skill'], 'running')
-            relative = '' if step['skill'] in PG_READS else check_task_input(project_root=root, input_path=step['arguments']['path'])
+            relative = '' if step['skill'] in {*PG_READS, 'turf_analysis'} else check_task_input(project_root=root, input_path=step['arguments']['path'])
             record['execution_performed'] = True
             from geoagent_harness.task_actions.inspection_policy import active_inspection
             spatial_binding = None
@@ -300,6 +302,22 @@ def _execute_inspections(review, root):
                     delimiter=step['arguments'].get('delimiter',','),preview_rows=step['arguments'].get('preview_rows',5),
                     checkpoint=checkpoint,on_metadata=lambda value: progress(step['step_id'],step['skill'],'running',value),
                     analysis=step['arguments'].get('analysis'))
+            elif step['skill'] == 'turf_analysis':
+                from geoagent_harness.data.spatial.skills.turf_analysis import turf_analysis
+                result = turf_analysis(step['arguments'], root, step_results=turf_results)
+                turf_results[step['step_id']] = result
+            elif step['skill'] == 'measure_vector_geometry':
+                from geoagent_harness.data.spatial.skills.measure_vector_geometry import measure_vector_geometry
+                result = measure_vector_geometry(step['arguments'], root)
+            elif step['skill'] == 'measure_polygon_coverage':
+                from geoagent_harness.data.spatial.skills.measure_polygon_coverage import measure_polygon_coverage
+                result = measure_polygon_coverage(step['arguments'], root)
+            elif step['skill'] == 'measure_lines_by_region':
+                from geoagent_harness.data.spatial.skills.measure_lines_by_region import measure_lines_by_region
+                result = measure_lines_by_region(step['arguments'], root)
+            elif step['skill'] == 'count_points_by_region':
+                from geoagent_harness.data.spatial.skills.count_points_by_region import count_points_by_region
+                result = count_points_by_region(step['arguments'], root)
             elif relative.lower().endswith(('.tif','.tiff','.gpkg','.shp')):
                 result=bounded_read(root,action='spatial_discover',path=relative,checkpoint=checkpoint,
                     on_metadata=lambda value: progress(step['step_id'],step['skill'],'running',value))
@@ -325,7 +343,10 @@ def _execute_inspections(review, root):
             record['status'] = 'cancelled'
             raise
         record['status'] = 'failed'
-        record['finding'] = 'Inspection failed; check the input path and dataset. No data was changed.'
+        record['finding'] = (
+            f"{step['step_id']}: {error}" if isinstance(error, TurfDependencyError)
+            else 'Inspection failed; check the input path and dataset. No data was changed.'
+        )
         raise InterfaceApiError(record['finding']) from error
     finally:
         record['finished_at'] = datetime.now(timezone.utc).isoformat()
@@ -369,6 +390,18 @@ def execution_failure_payload(error):
     for cause in chain:
         name = type(cause).__name__
         text = str(cause)
+        if name == 'InterfaceApiError' and text == 'This CSV is protected. Open its saved protected group counts instead.':
+            code, message = 'protected_csv_read_blocked', text
+            break
+        if name == 'InterfaceApiError' and text == 'Analytical column is not present in the source':
+            code = 'analytical_column_missing'
+            message = ('An analytical field in the workflow is absent from the input. '
+                       'Run a full-file profile with field recommendations to discover available fields.')
+            break
+        if name == 'MissingVectorSourceCRS':
+            code = 'vector_source_crs_missing'
+            message = 'The selected vector layer has no source CRS. Confirm its CRS and use a copy with the correct CRS defined, then prepare a new workflow.'
+            break
         if name == 'PostgresError':
             code, message = 'postgres_operation_rejected', text[:600]
             break

@@ -122,6 +122,12 @@ def analysis_opportunities(fields):
     options=[]
     def add(identity,title,names,contract,reason,requirements):
         options.append({'id':identity,'title':title,'fields':names,'operation':'inspect_csv','contract':contract,'reason':reason,'requirements':requirements})
+    observed = {field['name']: field for field in fields}
+    if all(observed.get(name, {}).get('kind') == 'grouping' for name in ('age', 'readmitted')):
+        add('readmission_by_age', 'Compare readmission categories by age band', ['age', 'readmitted'],
+            'analysis.group_by', 'Both fields have observed categories suitable for an encounter-level comparison.',
+            ['Use encounters in each age band as the denominator. Preserve the recorded category labels.',
+             'Check repeated patients before using a method that assumes independent observations.'])
     if groups['review']:
         add('quality','Resolve field meaning and missingness',groups['review'],'analysis.quality_columns / profile_columns',
             'Inspection flagged fields requiring review before selecting statistical methods.',

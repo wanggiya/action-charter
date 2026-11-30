@@ -3,6 +3,13 @@ import {z} from 'zod';
 import {runs,runSchema,type WorkflowRun} from '../lib/workflow-tools';
 import {skillLabel} from '../lib/skill-labels';
 
+function runTone(status:string) {
+  if (status==='completed' || status==='validated_success') return 'success';
+  if (status==='failed' || status==='validation_failed') return 'failure';
+  if (status==='running' || status==='queued' || status==='cancelling') return 'active';
+  return 'neutral';
+}
+
 export function ExecutionRunHistory({onOutcome,onManage}:{onOutcome:(run:WorkflowRun)=>void;onManage:()=>void}) {
   const [records,setRecords]=useState<WorkflowRun[]>([]);
   const [notice,setNotice]=useState('Loading saved workflow runs…');
@@ -28,8 +35,8 @@ export function ExecutionRunHistory({onOutcome,onManage}:{onOutcome:(run:Workflo
     {!notice&&!records.length&&<p>No saved workflow runs yet.</p>}
     {records.map(run=>{
       const sources=run.source_paths??[...new Set(run.steps.map(step=>step.arguments.path).filter((path):path is string=>typeof path==='string'))];
-      return <article className="execution-attempt" key={run.run_id} data-history-run={run.run_id}>
-        <header><strong>{sources.map(path=>path.split('/').pop()).join(', ')||'Workflow run'}</strong><span>{run.status.replaceAll('_',' ')}</span></header>
+      return <article className="execution-attempt" key={run.run_id} data-history-run={run.run_id} data-run-tone={runTone(run.status)}>
+        <header><strong>{sources.map(path=>path.split('/').pop()).join(', ')||'Workflow run'}</strong><span className="history-run-status">{run.status.replaceAll('_',' ')}</span></header>
         <p>{[...new Set(run.steps.map(step=>skillLabel(step.skill_id)))].join(' → ')}</p>
         <small>{new Date(run.started_at).toLocaleString()} · Run {run.run_id.slice(0,12)}</small>
         <details><summary>Source and run identity</summary>{sources.map(path=><p key={path}>{path}</p>)}<code>{run.run_id}</code></details>

@@ -357,7 +357,7 @@ def build_recipe_run_evidence(
 
             continue
 
-        if step.skill_id == "convert_vector":
+        if step.skill_id in {"convert_vector", "reproject_vector"}:
             try:
                 conversion = (
                     ConvertVectorResult.model_validate(

@@ -20,7 +20,7 @@ def source_sha256(root):
     """Bind runtime source, staged context, manifests and the fixed suite, not secrets."""
     root=Path(root)
     files=list((root/'src/geoagent_harness').rglob('*.py'))
-    for tree in ('agents','benchmarks/tasks'):
+    for tree in ('agents','benchmarks/tasks','benchmarks/gis-pilot','benchmarks/gis-reprojection'):
         files.extend(p for p in (root/tree).rglob('*') if p.is_file())
     files.extend(root/p for p in ('pyproject.toml','context/ARCHITECTURE.md',
         'context/SKILLS_INDEX.yaml','context/DECISIONS.jsonl'))
@@ -39,7 +39,7 @@ def input_manifest_digest(identities):
 
 
 def run_context(root, tasks, settings, *, allow_fixture_writes, disposable_database, include_local_data,
-                provider_binding=None, review_timeout_seconds=None):
+                provider_binding=None, review_timeout_seconds=None, separate_review_budget=False):
     versions={}
     for name in PACKAGES:
         try:versions[name]=version(name)
@@ -51,7 +51,7 @@ def run_context(root, tasks, settings, *, allow_fixture_writes, disposable_datab
         python_version=platform.python_version(),package_versions=versions,model_configuration=configuration,
         allow_fixture_writes=allow_fixture_writes,disposable_database=disposable_database,
         include_local_data=include_local_data,provider_binding=provider_binding,
-        review_timeout_seconds=review_timeout_seconds).model_dump(mode='json')
+        review_timeout_seconds=review_timeout_seconds, separate_review_budget=separate_review_budget).model_dump(mode='json')
 
 
 def build_report(project_root, run_id):
@@ -104,11 +104,16 @@ def build_report(project_root, run_id):
         entries=[v for r in records for v in r.metrics.roles if v.role==role]
         roles[role]={key:sum(getattr(v,key) for v in entries) if all(getattr(v,key) is not None for v in entries) else None
             for key in ('model_calls','prompt_tokens','completion_tokens','elapsed_seconds')}
+    verified = [r for r in records if r.expected_kind == 'deterministic'
+                and r.observed_outcome == 'completed' and r.checks
+                and all(check.status == 'passed' for check in r.checks)]
     return {'schema_version':'1.0','run_id':run_id,'evidence_kind':summary['evidence_kind'],
         'complete':summary['complete'],'counts':counts,'context':context,'source_unchanged':unchanged,
         'totals':{k:total(k) for k in ('model_calls','prompt_tokens','completion_tokens','wall_seconds',
             'process_cpu_seconds','retries','timeouts','approvals_required')},'roles':roles,
         'usage_coverage':coverage,
+        'verified_correctness':len(verified),
+        'verified_with_completed_review':sum(r.advisory_status == 'complete' for r in verified),
         'critic_counts':dict(sorted(Counter(r.advisory_status for r in records).items())),
         'results':[r.model_dump(mode='json') for r in records]}
 
@@ -120,6 +125,8 @@ def markdown_report(report):
     lines=['# ActionCharter benchmark baseline','',f"Evidence: **{report['evidence_kind']}**; complete: **{str(report['complete']).lower()}**.",
         f"Run: `{report['run_id']}`.",'',
         'Counts: '+', '.join(f'{s}={report["counts"][s]}' for s in STATUSES)+'.','']
+    if 'verified_correctness' in report:
+        lines += [f"Verified outputs: {report['verified_correctness']}. With completed review: {report['verified_with_completed_review']}.", '']
     context=report['context']
     if context:
         lines += [f"Started: {context['started_at']}. Python: {context['python_version']}.",
@@ -136,6 +143,8 @@ def markdown_report(report):
         m=record['metrics']
         lines.append('| '+' | '.join(map(label,[record['task_id'],record['status'],record['reason_code'],record['model'],m['model_calls'],f"{m['wall_seconds']:.2f}",record['advisory_status']]))+' |')
     for record in report['results']:
+        if record.get('advisory_reason_code'):
+            lines += ['', f"{label(record['task_id'])} review: {label(record['advisory_reason_code'])}."]
         details=record['failure_details']
         if details:
             lines+=['',f"{label(record['task_id'])} failure: {label(details['stage'])} / {label(details['category'])}.",

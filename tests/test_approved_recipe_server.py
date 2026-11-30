@@ -43,6 +43,8 @@ NOW = datetime(
 def prepared_request(
     tmp_path: Path,
 ):
+    from shutil import copytree
+    copytree(PROJECT_ROOT / 'context', tmp_path / 'context')
     recipe_root = tmp_path / "recipes"
     approval_root = tmp_path / "approvals"
     input_root = tmp_path / "input"
@@ -122,7 +124,7 @@ def prepared_request(
         output_root=output_root,
         recipe_root=recipe_root,
         approval_root=approval_root,
-        project_root=PROJECT_ROOT,
+        project_root=tmp_path,
         enable_write_tools=True,
     )
 

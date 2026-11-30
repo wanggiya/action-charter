@@ -267,6 +267,18 @@ there is no automatic resume or write replay.
 Use `--task <id>` to select one definition. Only suite `v1` and implicit profile
 `local` exist before M1. [Suite coverage and expected counts](../benchmarks/README.md) list all current tasks.
 
+### Deterministic checks after a task deadline
+
+If the worker recorded completed execution before a task deadline, the runner
+checks that saved evidence before cleaning up disposable resources. The original
+timeout remains in the outcome counts. An interrupted review is recorded as
+`incomplete` when the worker saved its review-start status. Missing execution
+evidence supplies no correctness score.
+
+Exported reports count verified deterministic outputs and the subset with
+completed review separately. An incomplete review never counts toward the second
+number. Historical records retain their original checks and outcomes.
+
 ### Local model mode and writes
 
 Omit `--fixture` to use the existing `MODEL_NAME`/`MODEL_BASE_URL` configuration.

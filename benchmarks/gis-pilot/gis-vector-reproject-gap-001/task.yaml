@@ -1,0 +1,10 @@
+schema_version: '1.0'
+id: gis-vector-reproject-gap-001
+workload: E
+title: Reproject points to Web Mercator
+request: Reproject points.geojson to EPSG:3857 and verify the new coordinates.
+inputs: [input/points.geojson]
+data_class: raw
+expected:
+  kind: unsupported
+  reason_code: vector_reprojection_unavailable

@@ -20,6 +20,8 @@ parser.add_argument('--analytical-fixture',action='store_true')
 parser.add_argument('--statistics-fixture',action='store_true')
 parser.add_argument('--csv-discovery-fixture',action='store_true')
 parser.add_argument('--spatial-view-fixture',action='store_true')
+parser.add_argument('--vector-reprojection-fixture',action='store_true')
+parser.add_argument('--gis-layer-case',action='store_true')
 parser.add_argument('--recipe-runs-fixture',action='store_true')
 parser.add_argument('--calculation-fixture',action='store_true')
 parser.add_argument('--write-policy-fixture',action='store_true')
@@ -64,6 +66,17 @@ if args.csv_discovery_fixture:
                 if time.monotonic()>deadline:raise ValueError('Discovery fixture gate timed out')
                 time.sleep(.02)
     _Observer.progress=hold_discovery
+if args.gis_layer_case:
+    source = repo/'benchmarks/gis-pilot/gis-geopackage-select-001/input/layers.gpkg'
+    (root/'data/input/layers.gpkg').write_bytes(source.read_bytes())
+if args.vector_reprojection_fixture:
+    import geopandas as gpd
+    from shapely.geometry import Point
+
+    (root/'data/input/points.geojson').write_bytes(
+        (repo/'benchmarks/gis-reprojection/gis-vector-reproject-001/input/points.geojson').read_bytes())
+    gpd.GeoDataFrame({'name': ['Unknown CRS']}, geometry=[Point(1, 1)]).to_file(
+        root/'data/input/missing-crs.gpkg', engine='pyogrio')
 if args.spatial_view_fixture:
     import geopandas as gpd
     import numpy as np
@@ -104,6 +117,34 @@ if args.calculation_omission_fixture:
 class FixtureModel:
     def complete(self,request):
         system=json.loads(request.messages[0].content)
+        if args.gis_layer_case:
+            if 'deterministic_status' in system.get('required_json_schema', {}).get('properties', {}):
+                payload = {'deterministic_status': 'completed', 'conclusion': 'supported',
+                           'summary': 'The selected layer passed validation.', 'findings': [],
+                           'limitations': ['Synthetic browser fixture.']}
+            else:
+                payload = {'message': 'Review the layer conversion.', 'plan': {
+                    'summary': 'Convert the survey layer', 'steps': [{'step_id': 'step_1',
+                        'skill': 'convert_vector', 'purpose': 'Copy the survey layer',
+                        'arguments': {'path': 'data/input/layers.gpkg',
+                                      'source_layer': 'survey', 'target_path': 'data/output/points.gpkg'}}]}}
+            return ModelResult(model='temporary layer fixture', content=json.dumps(payload))
+        if args.vector_reprojection_fixture:
+            if 'deterministic_status' in system.get('required_json_schema', {}).get('properties', {}):
+                payload = {'deterministic_status': 'completed', 'conclusion': 'supported',
+                           'summary': 'The vector reprojection has recorded passing validation.',
+                           'findings': [], 'limitations': ['Synthetic browser fixture.']}
+            else:
+                user = json.loads(request.messages[-1].content)
+                missing = 'missing-crs.gpkg' in user.get('latest_message', '')
+                source = 'missing-crs.gpkg' if missing else 'points.geojson'
+                target = 'missing-crs-output.gpkg' if missing else 'projected.gpkg'
+                payload = {'message': 'Review the proposed reprojection.', 'plan': {
+                    'summary': 'Reproject vector layer', 'steps': [{'step_id': 'step_1',
+                        'skill': 'reproject_vector', 'purpose': 'Transform vector coordinates',
+                        'arguments': {'path': 'data/input/'+source, 'target_path': 'data/output/'+target,
+                                      'target_epsg': 3857}}]}}
+            return ModelResult(model='temporary reprojection fixture', content=json.dumps(payload))
         if 'analysis_goal_capabilities' in system:
             guide=system['result_view_context']['results'][0]['field_guidance']
             numeric=next(f['name'] for f in guide['field_evidence'] if f['role'] in {'numerical','count'})
@@ -403,6 +444,9 @@ if args.recipe_runs_fixture or args.write_policy_fixture:
         return original_verify(*arguments,**keywords)
     runner.validate_tabular_output=bounded_fixture_verify
 os.chdir(root)
+if args.gis_layer_case and args.model_gateway_fixture:
+    from geoagent_harness.platform.model_gateway.catalog import ReviewTimeoutSelection, select_review_timeout
+    select_review_timeout(root, ReviewTimeoutSelection(seconds=60, expected_revision=0))
 from geoagent_harness.core.policy.write_policy import session
 policy_session=session(root,enabled=os.environ.get('ENABLE_WRITE_TOOLS')=='true')
 policy_session.__enter__()

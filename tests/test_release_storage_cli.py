@@ -31,7 +31,8 @@ def command() -> list[str]:
     ]
 
 
-def test_cli_creates_ready_release(monkeypatch) -> None:
+def test_cli_creates_ready_release(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
     candidate = releases.AuthoritativeReleaseCandidate.model_validate(
         candidate_payload()
     )

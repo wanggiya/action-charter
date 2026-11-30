@@ -156,11 +156,20 @@ def validate_recipe_policy(
                 )
 
     order = _topological_order(recipe)
+    from geoagent_harness.contracts.graph import validate_turf_dependencies
+    dependencies = {step.step_id: step.depends_on for step in recipe.steps}
+    skills = {step.step_id: step.skill_id for step in recipe.steps}
+    for step in recipe.steps:
+        if step.skill_id == 'turf_analysis':
+            try:
+                validate_turf_dependencies(step.step_id, step.arguments, dependencies, skills)
+            except ValueError as error:
+                raise RecipePolicyError(str(error)) from error
     from geoagent_harness.core.policy.table import validate_steps
-    validate_steps(recipe.steps, {step.step_id: step.depends_on for step in recipe.steps})
+    validate_steps(recipe.steps, dependencies)
 
     from geoagent_harness.core.policy.postgres import validate_steps as validate_postgres
-    validate_postgres(recipe.steps, {step.step_id: step.depends_on for step in recipe.steps})
+    validate_postgres(recipe.steps, dependencies)
 
     return RecipeValidation(
         recipe_id=recipe.recipe_id,

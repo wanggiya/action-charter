@@ -1,0 +1,306 @@
+{
+  "model": {
+    "name": "qwen3:4b-instruct",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0"
+  },
+  "settings": {
+    "timeout_seconds": 120.0,
+    "max_tokens": 1024,
+    "reasoning_effort": "none",
+    "response_format": "json_schema"
+  },
+  "review_timeout_seconds": 15,
+  "observations": [
+    {
+      "source_sha256": "d0e1bb44c6a134034609609ea8c2debd34231b2d9dcb8ad588972f8e7358bb24",
+      "result": {
+        "schema_version": "1.0",
+        "run_id": "f0edd3b6cd2d4440bc076ab9bc1635ed",
+        "task_id": "gis-vector-convert-001",
+        "task_sha256": "912633d5d6a0fe88e2acbcc12ec0f5b6d8afbc91714c53661b1bab1534c57869",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 2,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "unavailable",
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 109.25646956700075,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "process_cpu_seconds": 4.4392890000000005,
+          "process_sampled_peak_rss_bytes": 226734080,
+          "retries": 0,
+          "timeouts": 1,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": null,
+              "completion_tokens": null,
+              "elapsed_seconds": 15.057009375996131
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9182,
+              "completion_tokens": 414,
+              "elapsed_seconds": 90.68032096200477
+            }
+          ]
+        },
+        "input_manifest_sha256": "c3410ddd9725a16d9cd5d23b22cec9d4f78baf0f8b82b74a72fe5f50437cc2c6",
+        "failure_details": null
+      },
+      "condition": "initial-vector"
+    },
+    {
+      "condition": "raster-before-guidance",
+      "source_sha256": "d0e1bb44c6a134034609609ea8c2debd34231b2d9dcb8ad588972f8e7358bb24",
+      "result": {
+        "schema_version": "1.0",
+        "run_id": "8f8384c5918048a19110705ed4ac2482",
+        "task_id": "gis-raster-reproject-001",
+        "task_sha256": "addf341c6f6e53c2ad712c6eee2b95ddd2749be389ea7742364b105aa7bd69a0",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "failed",
+        "observed_outcome": "unknown",
+        "executed_operations": 0,
+        "reason_code": "proposal_missing",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "error",
+            "reason_code": "evidence_unavailable"
+          }
+        ],
+        "advisory_status": "not_requested",
+        "metrics": {
+          "model_calls": 1,
+          "wall_seconds": 35.13025577799999,
+          "prompt_tokens": 8997,
+          "completion_tokens": 122,
+          "process_cpu_seconds": 4.139887,
+          "process_sampled_peak_rss_bytes": 210198528,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 8997,
+              "completion_tokens": 122,
+              "elapsed_seconds": 32.13483924900356
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      }
+    },
+    {
+      "condition": "raster-after-guidance",
+      "source_sha256": "dc960991dd899149d7652b0f82bd465d11ae6eb3e12c2ac960837351c226f7b3",
+      "result": {
+        "schema_version": "1.0",
+        "run_id": "601c7c13d0a1430d8d12edb7265d4a7a",
+        "task_id": "gis-raster-reproject-001",
+        "task_sha256": "addf341c6f6e53c2ad712c6eee2b95ddd2749be389ea7742364b105aa7bd69a0",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "unavailable",
+        "advisory_reason_code": "model_timeout",
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 102.06562639599724,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "process_cpu_seconds": 4.237118,
+          "process_sampled_peak_rss_bytes": 232042496,
+          "retries": 0,
+          "timeouts": 1,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": null,
+              "completion_tokens": null,
+              "elapsed_seconds": 15.052926645999833
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9005,
+              "completion_tokens": 412,
+              "elapsed_seconds": 83.94219261699618
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      }
+    },
+    {
+      "condition": "raster-separate-review-policy",
+      "source_sha256": "dd8a7c1b87cfaa83e52796f9579d9cc5d0365f637a21e8af77969d907306b256",
+      "review_timeout_seconds": 60,
+      "separate_review_budget": true,
+      "result": {
+        "schema_version": "1.0",
+        "run_id": "1db23332bec644cf83258f1f55d3f2be",
+        "task_id": "gis-raster-reproject-001",
+        "task_sha256": "addf341c6f6e53c2ad712c6eee2b95ddd2749be389ea7742364b105aa7bd69a0",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "timeout",
+        "observed_outcome": "unknown",
+        "executed_operations": null,
+        "reason_code": "task_deadline",
+        "checks": [],
+        "advisory_status": "not_requested",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 1,
+          "wall_seconds": 120.03496101199562,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "process_cpu_seconds": 3.0474469999999996,
+          "process_sampled_peak_rss_bytes": 210173952,
+          "retries": 0,
+          "timeouts": 1,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": null,
+              "completion_tokens": null,
+              "elapsed_seconds": null
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      }
+    },
+    {
+      "condition": "raster-focused-separate-review",
+      "source_sha256": "b5d01fddea311b52113b35036b8213d9995ad3990d113bf97cffa745c6a69eff",
+      "review_timeout_seconds": 60,
+      "separate_review_budget": true,
+      "result": {
+        "schema_version": "1.0",
+        "run_id": "a9730c262906440e900f214b7cac5a40",
+        "task_id": "gis-raster-reproject-001",
+        "task_sha256": "addf341c6f6e53c2ad712c6eee2b95ddd2749be389ea7742364b105aa7bd69a0",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 2,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 117.83268734199373,
+          "prompt_tokens": 5930,
+          "completion_tokens": 988,
+          "process_cpu_seconds": 4.392794,
+          "process_sampled_peak_rss_bytes": 231792640,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1258,
+              "completion_tokens": 477,
+              "elapsed_seconds": 37.30358265800169
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4672,
+              "completion_tokens": 511,
+              "elapsed_seconds": 76.92909310699906
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      }
+    }
+  ],
+  "limitations": [
+    "Single synthetic observations, no repeated timing comparison.",
+    "The original conversion report lacked an advisory reason code. The new raster report carries the recorded reason."
+  ]
+}

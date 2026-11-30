@@ -14,13 +14,14 @@ from geoagent_harness.core.policy.recipe_execution import RecipeExecutionPolicyE
 from geoagent_harness.contracts.recipes import ConvertRasterRecipeArguments, ConvertVectorRecipeArguments, LoadVectorToPostGISRecipeArguments, RecipeRunResult, RecipeStepRunResult, WorkflowRecipe
 from geoagent_harness.contracts.redaction import redact_value
 from geoagent_harness.contracts.skill_registry import SkillAccess, SkillRegistry
-from geoagent_harness.data.spatial.skills.convert_vector.validation import ConvertVectorValidationError, validate_vector_conversion
+from geoagent_harness.data.spatial.skills.convert_vector.validation import ConvertVectorValidationError, validate_vector_conversion, validate_vector_reprojection
 from geoagent_harness.data.spatial.skills.convert_raster.schemas import ConvertRasterArguments
 from geoagent_harness.data.spatial.skills.convert_raster.validation import ConvertRasterValidationError, validate_raster_conversion
 from geoagent_harness.core.verification.postgis import PostGISVerificationError, validate_postgis_layer
 
 
 _EXPECTED_VERIFIERS = {
+    "reproject_vector": "geoagent_harness.data.spatial.skills.convert_vector.validation:validate_vector_reprojection",
     "convert_vector": (
         "geoagent_harness.skills.convert_vector."
         "validation:validate_vector_conversion"
@@ -243,7 +244,9 @@ def _run_approved_recipe(
                 step_id=step_id,
                 registry=registry,
                 settings=settings,
-                **({"completed_results": {item.step_id: item for item in step_results}} if is_table_write(step.skill_id) or step.skill_id in PG_WRITES or step.skill_id=='validate_postgres_import' else {}),
+                **({"completed_results": {item.step_id: item for item in step_results}}
+                   if is_table_write(step.skill_id) or step.skill_id in PG_WRITES
+                   or step.skill_id in {'validate_postgres_import', 'turf_analysis'} else {}),
             )
         except (RecipeDispatchError, RecipeExecutionPolicyError, WritePolicyError) as exc:
             if progress_callback is not None:
@@ -290,6 +293,15 @@ def _run_approved_recipe(
                 validation = validate_postgres_output(execution.result, settings)
             elif is_table_write(step.skill_id):
                 validation = validate_tabular_output(execution.result, settings)
+            elif step.skill_id == "reproject_vector":
+                from geoagent_harness.contracts.recipes import ReprojectVectorRecipeArguments
+                args = ReprojectVectorRecipeArguments.model_validate(step.arguments)
+                validation = validate_vector_reprojection(
+                    path=Path(args.path), target_path=Path(args.target_path),
+                    target_epsg=args.target_epsg, input_root=settings.input_root,
+                    output_root=settings.output_root, source_layer=args.source_layer,
+                    target_layer=args.target_layer,
+                )
             elif step.skill_id == "convert_vector":
                 validation = (
                     _validate_conversion_step(

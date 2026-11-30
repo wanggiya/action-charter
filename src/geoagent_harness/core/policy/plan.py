@@ -36,12 +36,18 @@ FORBIDDEN_TEXT_PATTERNS = (
 WRITE_SKILLS = {
     "export_snakemake_workflow",
     "convert_vector",
+    "reproject_vector",
     "load_vector_to_postgis",
     "generate_report",
 }
 
 REQUIRED_SKILL_ARGUMENTS = {
     "export_snakemake_workflow": {"source_plan_filename", "source_plan_sha256"},
+    "turf_analysis": {"operation", "parameters"},
+    "measure_vector_geometry": {"path", "metric"},
+    "measure_polygon_coverage": {"path", "right_path", "region_key"},
+    "measure_lines_by_region": {"path", "right_path", "region_key"},
+    "count_points_by_region": {"path", "right_path", "region_key"},
     "inspect_vector": {
         "path",
     },
@@ -49,6 +55,7 @@ REQUIRED_SKILL_ARGUMENTS = {
         "path",
         "target_path",
     },
+    "reproject_vector": {"path", "target_path", "target_epsg"},
     "load_vector_to_postgis": {
         "path",
         "target_schema",
@@ -94,7 +101,7 @@ def normalize_plan_input_filenames(plan: WorkflowPlan) -> None:
     from geoagent_harness.contracts.paths import relative_path
     def normalize(arguments):
         for key, value in arguments.items():
-            if key in {'path', 'right_path', 'codebook_path'} and isinstance(value, str):
+            if key in {'path', 'right_path', 'codebook_path', 'mask_path'} and isinstance(value, str):
                 try:
                     arguments[key] = relative_path(value, 'input')
                 except ValueError:
@@ -103,6 +110,14 @@ def normalize_plan_input_filenames(plan: WorkflowPlan) -> None:
                 normalize(value)
     for step in plan.steps:
         normalize(step.arguments)
+        inputs = step.arguments.get('input_paths')
+        if step.skill == 'turf_analysis' and isinstance(inputs, list):
+            for index, value in enumerate(inputs):
+                if isinstance(value, str):
+                    try:
+                        inputs[index] = relative_path(value, 'input')
+                    except ValueError:
+                        pass  # The input validator will reject unsafe paths.
 
 
 def _validate_argument_paths(value: object) -> None:
@@ -137,7 +152,14 @@ def validate_plan_policy(
         raise PlannerPolicyError(str(error)) from error
     by_id = {step.step_id: step for step in plan.steps}
 
+    from geoagent_harness.contracts.graph import validate_turf_dependencies
+    skills = {step.step_id: step.skill for step in plan.steps}
     for step in plan.steps:
+        if step.skill == 'turf_analysis':
+            try:
+                validate_turf_dependencies(step.step_id, step.arguments, dependencies, skills)
+            except ValueError as error:
+                raise PlannerPolicyError(str(error)) from error
         path_arguments = step.arguments
         if is_table_write(step.skill) or step.skill in POSTGRES_ARGUMENTS:
             # Typed table sources allow null for the unused path/reference arm.
@@ -185,6 +207,13 @@ def validate_plan_policy(
                 f"{step.skill} is missing required "
                 f"arguments: {names}"
             )
+
+        if step.skill == 'reproject_vector':
+            from geoagent_harness.contracts.recipes import ReprojectVectorRecipeArguments
+            try:
+                ReprojectVectorRecipeArguments.model_validate(step.arguments)
+            except ValueError as error:
+                raise PlannerPolicyError('Reproject vector requires an integer EPSG target and a GeoPackage output') from error
 
         unsafe_keys = (
             _argument_keys(step.arguments)

@@ -36,6 +36,8 @@ data/input/*
 
 # Reviewed synthetic benchmark assets; keep all other GIS data local.
 !/benchmarks/tasks/e-raster-001/input/grid.tif
+!/benchmarks/gis-pilot/gis-raster-inspect-001/input/grid.tif
+!/benchmarks/gis-pilot/gis-raster-reproject-001/input/grid.tif
 !/benchmarks/tasks/e-shapefile-001/input/points.shp
 !/benchmarks/tasks/e-shapefile-001/input/points.shx
 !/benchmarks/tasks/e-shapefile-001/input/points.dbf
@@ -166,3 +168,16 @@ interface/.browser-system-libs/
 /actioncharter.workspace.json
 /.actioncharter-project.json
 /.actioncharter-state/
+
+# Synthetic shapefile fixture for the GIS pilot
+!/benchmarks/gis-pilot/gis-shapefile-inspect-001/input/points.shp
+!/benchmarks/gis-pilot/gis-shapefile-inspect-001/input/points.shx
+!/benchmarks/gis-pilot/gis-shapefile-inspect-001/input/points.dbf
+!/benchmarks/gis-pilot/gis-shapefile-inspect-001/input/points.prj
+
+# Synthetic multilayer GeoPackage fixtures for the GIS pilot
+!/benchmarks/gis-pilot/gis-geopackage-inspect-001/input/layers.gpkg
+!/benchmarks/gis-pilot/gis-geopackage-select-001/input/layers.gpkg
+
+# Local design previews, screenshots and scratch files
+/tmp/

@@ -3,7 +3,7 @@ import { skillLabel } from "../lib/skill-labels";
 type Props={stepId:string;skill:string;arguments?:Record<string,unknown>;dependsOn?:string[]|null;outcome?:unknown;compact?:boolean};
 export function OperationFlow({stepId,skill,arguments:args={},dependsOn,outcome,compact=false}:Props){
  const result=outcome&&typeof outcome==='object'?outcome as Record<string,unknown>:{};
- const inputs=['path','right_path','source_step','right_step'].flatMap(key=>typeof args[key]==='string'&&args[key]?[`${key.replaceAll('_',' ')}: ${args[key]}`]:[]);
+ const inputs=['path','right_path','mask_path','source_step','right_step'].flatMap(key=>typeof args[key]==='string'&&args[key]?[`${key.replaceAll('_',' ')}: ${args[key]}`]:[]);
  const analysis=args.analysis&&typeof args.analysis==='object'?args.analysis as Record<string,unknown>:{};
  if(typeof analysis.codebook_path==='string')inputs.push(`Codebook: ${analysis.codebook_path}`);
  const recordedSources=Array.isArray(result.sources)?result.sources.flatMap(source=>source&&typeof source==='object'&&typeof source.path==='string'?[source.path]:[]):[];

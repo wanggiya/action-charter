@@ -24,8 +24,17 @@ MAX_MEMORY = 64 * 1024 * 1024
 from geoagent_harness.contracts.paths import TabularError, relative_path
 from geoagent_harness.data.discovery.source import _parent
 
+def _require_unprotected(root, path, area):
+    if area == 'input' and path.lower().endswith('.csv'):
+        from geoagent_harness.platform.storage.protected_sources import protected_source_digest
+
+        if protected_source_digest(root, path) is not None:
+            raise TabularError('This CSV is protected. Open its saved protected group counts instead.')
+
+
 def read_bytes(root, value, area='input'):
     value=relative_path(value,area)
+    _require_unprotected(root, value, area)
     try:
         with ExitStack() as stack:
             parent,name=_parent(stack,root,value)
@@ -98,6 +107,7 @@ def source_binding(root, args, completed, right=False):
             raise TabularError('Intermediate operation does not produce a compatible CSV table')
         path=output['path'];expected=output['sha256'];area='output'
     path=relative_path(path,area)
+    _require_unprotected(root, path, area)
     if Path(path).suffix.lower() not in {'.csv','.tsv'}: raise TabularError('Tabular input must be CSV or TSV')
     return {'path':path,'area':area,'sha256':expected,'source_step':source_step}
 
@@ -189,6 +199,9 @@ def _publish(root,value,data):
 def inspect_csv(path,settings,delimiter=',',preview_rows=5,analysis=None):
     args=ARGUMENTS['inspect_csv'](path=path,delimiter=delimiter,preview_rows=preview_rows,analysis=analysis)
     root=Path(settings.project_root).resolve();path=relative_path(args.path,'input')
+    _require_unprotected(root, path, 'input')
+    if args.analysis and args.analysis.codebook_path:
+        _require_unprotected(root, relative_path(args.analysis.codebook_path, 'input'), 'input')
     from geoagent_harness.data.tabular.inspection import inspect_table as inspect
     from geoagent_harness.platform.execution_control import checkpoint
     try:

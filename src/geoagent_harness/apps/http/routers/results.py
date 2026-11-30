@@ -26,3 +26,17 @@ def post_1_view(self, route_context, payload):
     from geoagent_harness.data.tabular.dataset_views import DatasetViewRequest, dataset_view
     response = dataset_view(DatasetViewRequest.model_validate(payload), project_root=project_root)
     return response
+
+
+def post_protected_release(self, route_context, payload):
+    from pydantic import BaseModel, ConfigDict, Field
+
+    from geoagent_harness.task_actions.protected_releases import read_release
+
+    class ProtectedReleaseRequest(BaseModel):
+        model_config = ConfigDict(extra='forbid')
+        source_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+    request = ProtectedReleaseRequest.model_validate(payload)
+    value = read_release(route_context.project_root, request.source_sha256, verified_only=True)
+    return {'release': value, 'execution_performed': False, 'approval_performed': False}

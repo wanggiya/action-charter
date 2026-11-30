@@ -38,8 +38,11 @@
     "browser:test:28-results": "node ../scripts/checkpoint28_result_exploration_browser_check.mjs"
   },
   "dependencies": {
+    "@turf/turf": "7.4.0",
     "lucide-react": "^0.544.0",
+    "ol": "10.11.0",
     "pdfmake": "0.2.20",
+    "proj4": "2.19.10",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "zod": "^3.25.76"

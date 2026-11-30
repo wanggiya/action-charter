@@ -43,3 +43,25 @@ def ancestors(step_id: str, dependencies: dict[str, list[str]]) -> set[str]:
             found.add(current)
             pending.extend(dependencies[current])
     return found
+
+
+def turf_step_references(parameters, depth=0) -> set[str]:
+    """Find exact value references in a JSON argument tree."""
+    if depth > 32:
+        raise ValueError('Turf argument nesting exceeds 32 levels.')
+    if isinstance(parameters, dict) and '$step' in parameters:
+        if set(parameters) != {'$step'} or not isinstance(parameters['$step'], str):
+            raise ValueError('A Turf step reference must contain only a step ID.')
+        return {parameters['$step']}
+    children = parameters.values() if isinstance(parameters, dict) else parameters if isinstance(parameters, list) else ()
+    found = set()
+    for child in children:
+        found.update(turf_step_references(child, depth + 1))
+    return found
+
+
+def validate_turf_dependencies(step_id, arguments, dependencies, skills):
+    refs = turf_step_references(arguments.get('parameters'))
+    if refs and (not refs.issubset(ancestors(step_id, dependencies))
+                 or any(skills.get(ref) != 'turf_analysis' for ref in refs)):
+        raise ValueError(f'{step_id}: Turf references must name upstream Turf analysis steps.')

@@ -32,7 +32,7 @@ def planning_sources(root, message, base=None):
     paths = refs['existing_supplied_paths']
     if not paths and re.search(r'\b(?:it|(?:this|that|current|same|the current|the same)\s+(?:dataset|file|table|source))\b', message, re.I):
         for step in base.plan.steps if base else []:
-            for key in ('path', 'right_path'):
+            for key in ('path', 'right_path', 'mask_path'):
                 value = step.arguments.get(key)
                 if not isinstance(value, str):
                     continue

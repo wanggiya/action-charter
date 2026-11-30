@@ -1,5 +1,45 @@
 schema_version: '1.0'
 skills:
+- id: turf_analysis
+  version: 0.1.0
+  status: implemented
+  kind: inspection
+  access: read_only
+  approval_required: false
+  validation_required: false
+  entrypoint: geoagent_harness.data.spatial.skills.turf_analysis:turf_analysis
+- id: measure_vector_geometry
+  version: 0.1.0
+  status: implemented
+  kind: inspection
+  access: read_only
+  approval_required: false
+  validation_required: false
+  entrypoint: geoagent_harness.data.spatial.skills.measure_vector_geometry:measure_vector_geometry
+- id: measure_polygon_coverage
+  version: 0.1.0
+  status: implemented
+  kind: inspection
+  access: read_only
+  approval_required: false
+  validation_required: false
+  entrypoint: geoagent_harness.data.spatial.skills.measure_polygon_coverage:measure_polygon_coverage
+- id: measure_lines_by_region
+  version: 0.1.0
+  status: implemented
+  kind: inspection
+  access: read_only
+  approval_required: false
+  validation_required: false
+  entrypoint: geoagent_harness.data.spatial.skills.measure_lines_by_region:measure_lines_by_region
+- id: count_points_by_region
+  version: 0.1.0
+  status: implemented
+  kind: inspection
+  access: read_only
+  approval_required: false
+  validation_required: false
+  entrypoint: geoagent_harness.data.spatial.skills.count_points_by_region:count_points_by_region
 - id: inspect_vector
   version: 0.1.0
   status: implemented
@@ -73,6 +113,15 @@ skills:
   validation_required: true
   entrypoint: geoagent_harness.skills.convert_vector.service:convert_vector
   verifier: geoagent_harness.skills.convert_vector.validation:validate_vector_conversion
+- id: reproject_vector
+  version: 0.1.0
+  status: implemented
+  kind: transformation
+  access: artifact_write
+  approval_required: true
+  validation_required: true
+  entrypoint: geoagent_harness.data.spatial.skills.convert_vector.service:reproject_vector_to_geopackage
+  verifier: geoagent_harness.data.spatial.skills.convert_vector.validation:validate_vector_reprojection
 - id: load_vector_to_postgis
   version: 0.1.0
   status: implemented

@@ -1,0 +1,48 @@
+schema_version: '1.0'
+id: gis-shapefile-inspect-001
+workload: E
+title: Inspect points.shp. Return feature count and CRS. No writes.
+request: Inspect points.shp. Return feature count, geometry type, CRS and extent.
+  No writes.
+inputs:
+- input/points.dbf
+- input/points.prj
+- input/points.shp
+- input/points.shx
+data_class: raw
+write_mode: read_only
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: layers.0.feature_count
+    expected: 2
+  - type: text_equals
+    field: layers.0.crs
+    expected: EPSG:4326
+  - type: text_equals
+    field: layers.0.geometry_type
+    expected: Point
+  - type: value_close
+    field: layers.0.extent.min_x
+    expected: 0
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.min_y
+    expected: 0
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.max_x
+    expected: 1
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.max_y
+    expected: 1
+    tolerance: 1.0e-08
+  - type: no_file_outputs
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

@@ -154,3 +154,26 @@ def test_terminal_report_follows_selected_historical_run_without_execution():
     assert 'b'*32 in workspace.execute('/report '+'b'*32)
     workspace.historical=None
     assert 'b'*32 in workspace.execute('/report')
+
+
+def test_handoff_reports_selected_vector_layer_and_recorded_checks():
+    from geoagent_harness.capabilities.recipes.execution.handoff import handoff
+
+    record = {"run_id": "gis", "status": "failed", "steps": [{
+        "step_id": "step_2", "skill_id": "convert_vector", "status": "validation_failed",
+        "validation_outcome": {
+            "source": "data/input/layers.gpkg", "source_layer": "survey",
+            "target": "data/output/points.gpkg", "target_layer": "points",
+            "checks": [
+                {"name": "feature_count_preserved", "expected": 2, "actual": 2, "passed": True},
+                {"name": "crs_preserved", "expected": "EPSG:4326", "actual": "EPSG:3857", "passed": False},
+            ],
+        },
+    }]}
+    report = handoff(record)
+    text = report["analytical_markdown"]
+    assert "| Layer | survey | points |" in text
+    assert "| Features | 2 | 2 |" in text
+    assert "| Extent | Unavailable | Unavailable |" in text
+    assert "| crs preserved | Failed |" in text
+    assert not report["execution_performed"] and not report["authority_granted"]

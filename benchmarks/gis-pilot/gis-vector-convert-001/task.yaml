@@ -1,0 +1,37 @@
+schema_version: '1.0'
+id: gis-vector-convert-001
+workload: E
+title: Convert points.geojson into data/output/points.gpkg, then inspect that GeoPackage.
+request: Convert points.geojson into data/output/points.gpkg with deterministic validation.
+inputs:
+- input/points.geojson
+data_class: raw
+write_mode: fixture
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: source_feature_count
+    expected: 2
+  - type: row_count
+    field: '@convert_vector.$validation.target_feature_count'
+    expected: 2
+  - type: vector_points
+    path: data/output/points.gpkg
+    epsg: 4326
+    tolerance: 1.0e-08
+    points:
+    - id: 1
+      name: Alpha
+      x: 0
+      y: 0
+    - id: 2
+      name: Beta
+      x: 1
+      y: 1
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

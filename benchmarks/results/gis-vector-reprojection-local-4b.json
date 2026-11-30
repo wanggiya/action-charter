@@ -1,0 +1,172 @@
+{
+  "ollama_model": {
+    "name": "qwen3:4b-instruct",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0"
+  },
+  "report": {
+    "schema_version": "1.0",
+    "run_id": "13e73298ef6149b79bc995c2504141b3",
+    "evidence_kind": "real_model",
+    "complete": true,
+    "counts": {
+      "passed": 1,
+      "failed": 0,
+      "error": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "unsupported": 0
+    },
+    "context": {
+      "started_at": "2026-11-23T20:29:23Z",
+      "task_ids": [
+        "gis-vector-reproject-001"
+      ],
+      "source_sha256": "2c4ba2120caa1a5fb52414e1b3c4cb2f9d71ffd290c470d81955ad67cebc9707",
+      "python_version": "3.12.3",
+      "package_versions": {
+        "pandas": "3.0.5",
+        "numpy": "1.26.4",
+        "scipy": "1.17.1",
+        "pydantic": "2.13.4",
+        "httpx": "0.28.1",
+        "psycopg": "3.3.4",
+        "rasterio": "1.4.4",
+        "pyogrio": "0.13.0",
+        "shapely": "2.1.2",
+        "pyyaml": "6.0.3"
+      },
+      "model_configuration": {
+        "timeout_seconds": 120.0,
+        "max_tokens": 1024,
+        "reasoning_effort": "none",
+        "response_format": "json_schema"
+      },
+      "allow_fixture_writes": true,
+      "disposable_database": false,
+      "include_local_data": false,
+      "provider_binding": {
+        "profile_id": "local",
+        "provider_revision": 0,
+        "model_selection_revision": 0,
+        "reasoning_selection_revision": 0,
+        "configuration_sha256": "b46cb9a387ec2999fd592418a3345e7ff6a5d70fe1082a422f5399f30d1611a7",
+        "model": "qwen3:4b-instruct",
+        "kind": "local",
+        "location": "machine",
+        "data_allowed": "raw",
+        "effective_data_allowed": "raw"
+      },
+      "review_timeout_seconds": 60,
+      "separate_review_budget": true
+    },
+    "source_unchanged": true,
+    "totals": {
+      "model_calls": 2,
+      "prompt_tokens": 5914,
+      "completion_tokens": 827,
+      "wall_seconds": 90.14789388899999,
+      "process_cpu_seconds": 3.847524,
+      "retries": 0,
+      "timeouts": 0,
+      "approvals_required": 1
+    },
+    "roles": {
+      "critic": {
+        "model_calls": 1,
+        "prompt_tokens": 1221,
+        "completion_tokens": 382,
+        "elapsed_seconds": 25.2943030360002
+      },
+      "planner": {
+        "model_calls": 1,
+        "prompt_tokens": 4693,
+        "completion_tokens": 445,
+        "elapsed_seconds": 61.78015572100003
+      }
+    },
+    "usage_coverage": {
+      "prompt_tokens": {
+        "reported_sum": 5914,
+        "tasks_reported": 1,
+        "tasks_with_calls": 1
+      },
+      "completion_tokens": {
+        "reported_sum": 827,
+        "tasks_reported": 1,
+        "tasks_with_calls": 1
+      }
+    },
+    "verified_correctness": 1,
+    "verified_with_completed_review": 1,
+    "critic_counts": {
+      "complete": 1
+    },
+    "results": [
+      {
+        "schema_version": "1.0",
+        "run_id": "13e73298ef6149b79bc995c2504141b3",
+        "task_id": "gis-vector-reproject-001",
+        "task_sha256": "0295ee6bd99c319ed02f2e66e1ca89ad83d6cb826b7fb6e223ed3a3396568821",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": "7db3310d76f867d7bc7dc2829000850425871019",
+        "source_dirty": true,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 2,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 90.14789388899999,
+          "prompt_tokens": 5914,
+          "completion_tokens": 827,
+          "process_cpu_seconds": 3.847524,
+          "process_sampled_peak_rss_bytes": 227803136,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1221,
+              "completion_tokens": 382,
+              "elapsed_seconds": 25.2943030360002
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4693,
+              "completion_tokens": 445,
+              "elapsed_seconds": 61.78015572100003
+            }
+          ]
+        },
+        "input_manifest_sha256": "c3410ddd9725a16d9cd5d23b22cec9d4f78baf0f8b82b74a72fe5f50437cc2c6",
+        "failure_details": null
+      }
+    ]
+  }
+}

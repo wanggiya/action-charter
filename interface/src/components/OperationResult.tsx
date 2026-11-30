@@ -10,12 +10,18 @@ import {RecordedVisualization} from './RecordedVisualization';
 
 type Planned={step_id:string;skill:string;purpose:string;arguments:Record<string,unknown>};
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
-const labels:Record<string,string>={calculation_values:'Calculated values verified',output_sha256:'Output file matches recorded digest',source_identity:'Source matches recorded input',row_count:'Row count matches recorded result',columns:'Output columns match recorded result'};
+const labels:Record<string,string>={target_crs_matches:'Target CRS matches',coordinates_reprojected:'Transformed coordinates verified',attribute_values_preserved:'Attribute values preserved',calculation_values:'Calculated values verified',output_sha256:'Output file matches recorded digest',source_identity:'Source matches recorded input',row_count:'Row count matches recorded result',columns:'Output columns match recorded result'};
 
 export function ReadableValidation({value}:{value:unknown}) {
-  const result=object(value),checks=object(result.checks);
+  const result=object(value);
+  const checks: [string, unknown][] = Array.isArray(result.checks)
+    ? result.checks.flatMap(value => {
+        const check = object(value);
+        return typeof check.name === 'string' ? [[check.name, check.passed] as [string, unknown]] : [];
+      })
+    : Object.entries(object(result.checks));
   return <div className="readable-validation"><h4>{result.passed===true?'Validation passed':result.passed===false?'Validation failed':'No separate validation recorded'}</h4>
-    {Object.entries(checks).map(([name,passed])=><div className={`validation-check ${passed===true?'passed':passed===false?'failed':'unknown'}`} key={name}>
+    {checks.map(([name,passed])=><div className={`validation-check ${passed===true?'passed':passed===false?'failed':'unknown'}`} key={name}>
       {passed===true?<CheckCircle2 size={15}/>:passed===false?<XCircle size={15}/>:<CircleHelp size={15}/>}
       <span>{labels[name]??name.replaceAll('_',' ')}</span><strong>{passed===true?'Passed':passed===false?'Failed':'Not reported'}</strong>
     </div>)}
@@ -50,6 +56,8 @@ export function OperationResult({planned,run,stepId,notice}:{planned?:Planned;ru
     <DatabaseEffects skill={skill} arguments={args} effects={recorded?{...object(outcome.effects),connection:outcome.connection}:undefined}/>
     {recorded&&skill.includes('postgres')&&<dl className="result-facts">{['affected_rows','committed','table_sha256','recovery'].map(key=>outcome[key]!==undefined?<div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(outcome[key])}</dd></div>:null)}</dl>}
     {skill==='calculate_csv_columns'&&<CalculationSummary arguments={args}/>}
+    {skill==='reproject_vector'&&typeof args.target_epsg==='number'&&
+      <dl className="result-facts"><div><dt>Target CRS</dt><dd>EPSG:{args.target_epsg}</dd></div></dl>}
     <OperationFlow compact stepId={stepId} skill={skill} arguments={args} outcome={step?.outcome} dependsOn={step?.depends_on}/>
     {recorded&&<dl className="result-facts">{['row_count','feature_count','crs'].flatMap(key=>outcome[key]!==undefined&&typeof outcome[key]!=='object'?[<div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(outcome[key])}</dd></div>]:[])}</dl>}
     {recorded&&skill==='decode_csv_codes'&&<section aria-label="Codebook mapping coverage"><h4>Codebook mapping coverage</h4><dl className="result-facts">{Object.entries(object(outcome.codebook_coverage)).map(([field,value])=>{const c=object(value);return <div key={field}><dt>{field}</dt><dd>{String(c.matched_rows)} mapped · {String(c.unmatched_rows)} unmapped · original codes retained</dd></div>;})}</dl></section>}

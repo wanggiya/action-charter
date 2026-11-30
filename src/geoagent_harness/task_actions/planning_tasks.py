@@ -93,7 +93,7 @@ def task_inventory(root):
         tasks = [_get(connection, 'memories', row.key) for row in rows]
     return {'tasks': [{'task_id': task['task_id'], 'title': task['title'], 'revision': task['revision'],
                       'conversation_ids': task['conversation_ids'], 'has_plan': task['planner_result'] is not None,
-                      'input_paths': sorted({step['arguments'][key] for step in task['planner_result']['plan']['steps'] for key in ('path','right_path') if isinstance(step['arguments'].get(key), str)}) if task['planner_result'] else []}
+                      'input_paths': sorted({step['arguments'][key] for step in task['planner_result']['plan']['steps'] for key in ('path','right_path','mask_path') if isinstance(step['arguments'].get(key), str)}) if task['planner_result'] else []}
                      for task in tasks], 'approval_performed': False, 'execution_performed': False}
 
 

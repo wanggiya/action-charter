@@ -200,6 +200,7 @@ def validate_vector_conversion(
     source_layer: str | None = None,
     target_layer: str | None = None,
     extent_tolerance: float = 1e-8,
+    _target_epsg: int | None = None,
 ) -> ConvertVectorValidationResult:
     """Compare source and converted vector datasets."""
 
@@ -287,6 +288,14 @@ def validate_vector_conversion(
             "source or target layer could not be read"
         ) from exc
 
+    if _target_epsg is not None:
+        if expected_driver != 'GPKG' or source_frame.crs is None:
+            raise ConvertVectorValidationError('Reprojection requires a known source CRS and GeoPackage output')
+        try:
+            source_frame = source_frame.to_crs(epsg=_target_epsg)
+        except (ValueError, RuntimeError) as error:
+            raise ConvertVectorValidationError('Could not transform the recorded source for verification') from error
+
     source_extent = _extent(source_frame)
     target_extent = _extent(target_frame)
 
@@ -342,7 +351,7 @@ def validate_vector_conversion(
             actual=target_inspection.driver,
         ),
         _check(
-            name="crs_preserved",
+            name="target_crs_matches" if _target_epsg is not None else "crs_preserved",
             passed=(
                 source_frame.crs is not None
                 and target_frame.crs is not None
@@ -406,6 +415,18 @@ def validate_vector_conversion(
         ),
     ]
 
+    if _target_epsg is not None:
+        coordinates_match = source_frame.geometry.to_wkb().reset_index(drop=True).equals(
+            target_frame.geometry.to_wkb().reset_index(drop=True))
+        attributes_match = source_frame.drop(columns=source_frame.geometry.name).reset_index(drop=True).equals(
+            target_frame.drop(columns=target_frame.geometry.name).reset_index(drop=True))
+        checks.extend([
+            _check(name='coordinates_reprojected', passed=coordinates_match,
+                   expected=True, actual=coordinates_match),
+            _check(name='attribute_values_preserved', passed=attributes_match,
+                   expected=True, actual=attributes_match),
+        ])
+
     passed = all(
         check.passed
         for check in checks
@@ -443,4 +464,15 @@ def validate_vector_conversion(
         source_null_geometry_count=source_null_count,
         target_null_geometry_count=target_null_count,
         warnings=warnings,
+    )
+
+def validate_vector_reprojection(
+    *, path: Path, target_path: Path, target_epsg: int,
+    input_root: Path = Path("data/input"), output_root: Path = Path("data/output"),
+    source_layer: str | None = None, target_layer: str | None = None,
+) -> ConvertVectorValidationResult:
+    """Reopen both datasets and compare the target with transformed source coordinates."""
+    return validate_vector_conversion(
+        path=path, target_path=target_path, input_root=input_root, output_root=output_root,
+        source_layer=source_layer, target_layer=target_layer, _target_epsg=target_epsg,
     )

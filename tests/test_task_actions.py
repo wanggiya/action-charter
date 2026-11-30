@@ -26,7 +26,7 @@ from geoagent_harness.task_actions.workflow_runs import RunRequest, run_action
 
 SOURCE = Path(__file__).parents[1]
 SERVICES = sorted(path.stem for path in (SOURCE / 'src/geoagent_harness/task_actions').glob('*.py')
-                  if path.stem not in {'__init__', 'artifacts', 'common', 'contracts', 'execution'})
+                  if path.stem not in {'__init__', 'artifacts', 'common', 'contracts', 'execution', 'protected_releases'})
 
 
 @pytest.fixture(params=[False, True], ids=['legacy-root', 'relocated-root'])

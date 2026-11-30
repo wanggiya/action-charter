@@ -161,6 +161,8 @@ def work(root):
     plan=job.get('fixture_plan')
     facts={'inputs':job.get('inputs',[]),'execution_authority':False}
     skills=(*SAFE_SKILLS,*DATABASE_SKILLS) if job.get('database') else SAFE_SKILLS
+    if job.get('suite') == 'gis-reprojection':
+        skills = (*skills, 'reproject_vector')
     if 'allowed_skill_ids' in job:
         selected=job['allowed_skill_ids']
         if not isinstance(selected,list) or not selected or any(s not in skills for s in selected):
@@ -217,7 +219,15 @@ def work(root):
             observation.update(run=run,executed_operations=sum('started_at' in s for s in run['steps']),
                 observed_outcome='completed' if run['status']=='completed' else 'error',reason_code='workflow_'+run['status'])
             store.replace('observation.json',json.dumps(observation))  # persist execution before advisory review
-            if run['status']=='completed' and len(client.calls)<client.limit:
+            review_started = time.monotonic()
+            if (run['status']=='completed' and len(client.calls)<client.limit
+                    and review_started < job.get('execution_deadline', float('inf'))):
+                observation['critic_status'] = 'incomplete'
+                if 'execution_deadline' in job:
+                    client.deadline = review_started + job['review_timeout_seconds']
+                store.replace('observation.json', json.dumps(observation))
+                if 'execution_deadline' in job:
+                    store.create('review-start.json', json.dumps({'monotonic': review_started}))
                 reviewed=assess_run(root,run['run_id'],model_client=client)
                 observation['critic_status']=reviewed.get('critic_review',{}).get('status')
                 observation['critic_reason_code']=reviewed.get('critic_review',{}).get('error_code')

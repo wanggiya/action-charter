@@ -1,0 +1,38 @@
+schema_version: '1.0'
+id: gis-vector-reproject-001
+workload: E
+title: Reproject vector coordinates to EPSG:3857
+request: Reproject points.geojson to EPSG:3857 and save data/output/points.gpkg with
+  validation.
+inputs:
+- input/points.geojson
+data_class: raw
+write_mode: fixture
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: source_feature_count
+    expected: 2
+  - type: row_count
+    field: '@reproject_vector.$validation.target_feature_count'
+    expected: 2
+  - type: vector_points
+    path: data/output/points.gpkg
+    epsg: 3857
+    tolerance: 0.001
+    points:
+    - id: 1
+      name: Alpha
+      x: 0
+      y: 0
+    - id: 2
+      name: Beta
+      x: 111319.490793
+      y: 111325.142866
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

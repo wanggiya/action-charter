@@ -1,0 +1,50 @@
+schema_version: '1.0'
+id: gis-raster-reproject-001
+workload: E
+title: Reproject a synthetic geographic raster to Web Mercator
+request: Reproject grid.tif to EPSG:3857 with nearest-neighbor resampling. Save data/output/grid-3857.tif
+  and verify the output.
+inputs:
+- input/grid.tif
+data_class: raw
+write_mode: fixture
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: raster_grid
+    path: data/output/grid-3857.tif
+    epsg: 3857
+    width: 2
+    height: 2
+    bands: 1
+    transform:
+    - 111330.8
+    - 0
+    - 0
+    - 0
+    - -111330.8
+    - 222684.2085
+    tolerance: 2.0
+    cells:
+    - band: 1
+      row: 0
+      column: 0
+      value: 1
+    - band: 1
+      row: 0
+      column: 1
+      value: 2
+    - band: 1
+      row: 1
+      column: 0
+      value: 3
+    - band: 1
+      row: 1
+      column: 1
+      value: 4
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

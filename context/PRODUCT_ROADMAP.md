@@ -11,6 +11,8 @@ Older checkpoint labels identify history, not new delivery tasks.
 
 ## Current position and next action
 
+**Top priority before the demo:** [GIS benchmark](../docs/product-direction/GIS_BENCHMARK_PLAN.md). Prepare the 27-task reference baseline, fix review-timeout scoring, compare three or four models across 40 spatial tasks, and prepare the README and public write-up.
+
 **Phase 0 closeout merged in PR #85; B1–B3 merged in PR #89; B4/B5 merged in PR #92.** [Closeout and validation](../docs/P0_CLOSEOUT.md).
 
 PR #99 integrates Phase 1 provider/benchmark closeout and P2-D1. P2-0 (#100) is the

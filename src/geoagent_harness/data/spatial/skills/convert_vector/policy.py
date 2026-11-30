@@ -34,6 +34,11 @@ class ConvertVectorPolicyError(ValueError):
     """Raised when a conversion plan is unsafe."""
 
 
+
+class MissingVectorSourceCRS(ConvertVectorPolicyError):
+    """The selected source layer declares no coordinate reference system."""
+
+
 def _choose_source_layer(
     layer_names: list[str],
     requested: str | None,
@@ -157,7 +162,7 @@ def plan_vector_conversion(
     )
 
     if source_info.crs is None:
-        raise ConvertVectorPolicyError(
+        raise MissingVectorSourceCRS(
             "source layer has no CRS; conversion "
             "is blocked"
         )

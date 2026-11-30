@@ -10,8 +10,14 @@ def planner_recipe_definition(result: PlannerResult, plan_digest: str) -> Workfl
     """Reconstruct the exact deterministic recipe definition without granting authority."""
 
     supported_outputs = {
+        "turf_analysis": ["turf_result"],
+        "measure_vector_geometry": ["geometry_measurement"],
+        "measure_polygon_coverage": ["region_coverage"],
+        "measure_lines_by_region": ["region_lengths"],
+        "count_points_by_region": ["region_counts"],
         "inspect_vector": ["source_metadata"],
         "convert_vector": ["converted_vector"],
+        "reproject_vector": ["converted_vector"],
         "inspect_raster": ["raster_metadata"],
         "convert_raster": ["converted_raster"],
         "load_vector_to_postgis": ["postgis_load_result"],
@@ -31,7 +37,7 @@ def planner_recipe_definition(result: PlannerResult, plan_digest: str) -> Workfl
     # separately verifies any stricter plan scope. Preserve those legacy recipes.
     # Evidence-only workflows have no such gate, so retain their plan gates here.
     has_writer_gate = any(is_table_write(step.skill) or step.skill in PG_WRITES or step.skill in {
-        'convert_vector', 'convert_raster', 'load_vector_to_postgis',
+        'convert_vector', 'reproject_vector', 'convert_raster', 'load_vector_to_postgis',
     } for step in result.plan.steps)
     steps = [RecipeStep(
         step_id=step.step_id,
@@ -41,7 +47,7 @@ def planner_recipe_definition(result: PlannerResult, plan_digest: str) -> Workfl
         # Preserve stricter plan gates for operations that normally need none.
         # Existing transformation recipes retain their canonical bytes/digests.
         additional_approval_required=not has_writer_gate and step.requires_approval and step.skill in {
-            'inspect_vector', 'inspect_raster', 'inspect_csv',
+            'turf_analysis', 'measure_vector_geometry', 'measure_polygon_coverage', 'measure_lines_by_region', 'count_points_by_region', 'inspect_vector', 'inspect_raster', 'inspect_csv',
             'validate_postgis_layer', 'generate_report', 'discover_postgres_tables', 'inspect_postgres_table',
         },
         output_ids=[f"table_{step.step_id}"] if is_table_write(step.skill) else supported_outputs[step.skill],

@@ -151,3 +151,29 @@ def test_terminal_explicit_execution_respects_write_authority_and_uncertain_disp
  with pytest.raises(ChatError,match='unconfirmed'):w.execute('/execute')
  assert len(c.calls)==before
  with pytest.raises(ChatError,match='unconfirmed'):w.execute('/new')
+
+
+def test_protected_source_hides_older_analytical_snapshot(root):
+    from geoagent_harness.contracts.errors import InterfaceApiError
+    from geoagent_harness.task_actions.conversation import Entry
+    from geoagent_harness.task_actions.protected_releases import record_csv_release
+
+    state = Conversation(conversation_id=ID, revision=1, analytical_session={
+        'observations': [{'result': {'dataset_profile': {
+            'source': 'data/input/sample_orders.csv', 'groups': [{'private': 'private label'}],
+        }}}],
+    }, messages=[Entry(role='assistant', content='Prior analysis private label')])
+    write_turn(root, state.model_dump(mode='json'), expected_revision=0, expected_task_revision=0)
+    entry = history(root)['entries'][0]
+    record_csv_release(root, 'sample_orders.csv', ['region'])
+
+    assert history(root)['entries'] == []
+    for action in ('read', 'continue'):
+        with pytest.raises(ValueError, match='protected CSV'):
+            history(root, action, entry_id=entry['id'], expected_revision=1)
+    response = conversation_turn(TurnRequest(action='read', conversation_id=ID), project_root=root)
+    assert response['analytical_session'] is None
+    assert 'private label' not in json.dumps(response)
+    with pytest.raises(InterfaceApiError, match='fresh chat'):
+        conversation_turn(TurnRequest(action='turn', conversation_id=ID, expected_revision=1,
+                                      message='Continue exploring'), project_root=root)

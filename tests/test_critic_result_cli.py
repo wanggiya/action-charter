@@ -21,6 +21,7 @@ def test_cli_records_critic_result_without_changing_status(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     active_result = critic_result()
 
     def critique(**kwargs):

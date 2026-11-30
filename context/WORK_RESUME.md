@@ -1,13 +1,166 @@
-# Work resume — OWNER PRIORITY: first public post by 2026-11-29 (2026-11-20)
+# Work resume — first post published; integrate branch, then finish Phase 2 (2026-11-29)
 
-Read [LAUNCH_POST_PLAN.md](../docs/product-direction/LAUNCH_POST_PLAN.md). Until the
-post, only two tasks run, in parallel and in separate worktrees:
-- **P2-DEMO** (due Wed 11-25): polish the demo path (Data Card → approval → report →
-  clear refusal); acceptance 5/5 real-model runs in a fresh demo clone. UI polish on
-  that path only; no new operations, agents or authority changes.
-- **P2-0**: identity check after WSL device-number change (see PHASE_2_PLAN.md).
-All other Phase 2 work waits until after the post. Commit locally on the task branch;
-do not push (owner integrates).
+Read **[PHASE_2_PLAN.md — Status and next steps](../docs/product-direction/PHASE_2_PLAN.md#status-and-next-steps-2026-11-29--read-first)**.
+- **A. Before Git** (branch `feat/gis-demo-studio`, 165 uncommitted files): independent
+  check 2026-11-29 — `make test` 24 failed / 3,304 passed; strict layers, compatibility,
+  interface build passed; no secret patterns in the diff. One agent fixes the failures
+  (snapshot updates only for intended GIS changes; real regressions fixed in code), passes
+  all gates, reviews the file list, updates docs and prepares commits/PR text. Owner runs
+  the history secret scan and does all Git actions.
+- Integration repairs: CLI, MCP and approved-recipe fixtures use disposable
+  workspace roots. Planner conversation fixtures use valid known-source plans
+  or genuine ambiguity. Schema repair preserves the deferral finding, and
+  prompt trimming preserves focused conversion guidance and the byte budgets.
+  The isolated analytical worker uses the original pure
+  reader while host-side read paths enforce protected CSV bindings. Original
+  catalog contracts stay pinned with the six GIS additions checked separately.
+  Studio shell state lives in workspace bindings. Critic status keeps a distinct
+  label beside elapsed time.
+- Latest completed gates: strict import layers (643 modules, zero upward edges),
+  compatibility (290 retired, 117 public), frontend typecheck/build, and the
+  isolated GeoPackage browser journey (artifact verified, Critic Reviewed,
+  analytical report present, fixture model). All 3,327 collected offline test
+  cases passed across disjoint runs. The initial `make test` was interrupted
+  after 1,205 passing cases. The remaining cases passed in four batches
+  (534, 530, 530, 527) and one individual boundary case. Focused
+  final-source contract checks also passed.
+- File review: the Turf worker and export catalog are runtime source inputs.
+  Pinned Turf 7.4.0 is MIT licensed. Candidate paths contain no local data,
+  archives, environment files, secrets directory or scratch directory. The
+  changed benchmark candidates had no matches for the checked private path,
+  diabetes-source or key patterns.
+- Proposed commit scopes: GIS operations and verification, protected group
+  counts and source guards, and Studio, docs and benchmark evidence. Track
+  **P2-GIS** and **P2-S**. P2-S still has Phase 2 acceptance work after this PR.
+- **B. Finish Phase 2:** re-measure → P2-O → P2-M3 (+ Vultr V1) → P2-K (lane A);
+  P2-H + P2-S → H2 → E2 (lane B); X1/X2 post-#2 material (lane C). One issue/branch/PR
+  per task, separate worktrees, owner merges weekly.
+Owner decisions pending: X1 vendor + cap, DWG converter, Vultr end date, icon.
+
+# Work resume — final pre-post checklist (2026-11-25)
+
+Follow **[GIS_DEMO_TRACKER.md — Final pre-post checklist](../docs/product-direction/GIS_DEMO_TRACKER.md#final-pre-post-checklist-2026-11-25)**
+(nine items, owner vs agent marked). Publication target Sunday 2026-11-29. Critical
+path: owner decisions #1–2 today, report review #3 Thursday, merge to `main` #6 Friday.
+Agents: prepare (demo workspace, file list/PR text, licence and name-search drafts, post
+draft, redaction review) and fix only owner-found rehearsal gaps. No new features.
+
+# Work resume — platform direction recorded; GIS analyst report before demo recording (2026-11-24)
+
+Boston public layers are prepared in `data/input/test/boston/`. The separate
+overlay reference and ActionCharter operation agree for all nine districts.
+Source provenance, checksums, the fresh-chat brief and reference rankings are
+in the [Boston flood rehearsal](../docs/product-direction/BOSTON_FLOOD_REHEARSAL.md).
+The browser-exported PDF and Markdown now include the map. Owner review and the same-brief comparison remain open.
+
+Next, rehearse the county flood-exposure assignment and inspect the exported report. The [analyst report acceptance checks](../docs/product-direction/GIS_DEMO_TRACKER.md#analyst-report-acceptance-before-recording) cover independent verification and a same-brief comparison. November 29 is a provisional publication target.
+
+Owner decisions (docs only): [PLATFORM_DIRECTION.md](../docs/product-direction/PLATFORM_DIRECTION.md),
+[decision](../docs/decisions/2026-11-23-platform-direction.md). Before the post
+(provisional target **2026-11-29**): X1 Claude/OpenAI API profiles (one vendor first, spending cap,
+synthetic only) and X2 external-agent check experiment, per the
+[GIS benchmark plan](../docs/product-direction/GIS_BENCHMARK_PLAN.md#external-agents-and-api-models-2026-11-23).
+Vultr: one month of credit — **owner to record the end date here**; order V1 vLLM model
+→ V2 gateway → V3 k3s prototype. Kubernetes is the Phase 7 target after Docker Compose.
+
+Track dates and evidence in [GIS_DEMO_TRACKER.md](../docs/product-direction/GIS_DEMO_TRACKER.md).
+X2 scores point GeoPackages and TIFF artifacts, and reports matching structured
+inspection claims separately. Fixture controls cover wrong layers, changed
+raster cells and incorrect claims. The first synthetic GeoPackage case has a
+fixture-tested handoff with only the request and input in the agent workspace.
+An offline Docker probe verified read-only inputs, a writable output mount,
+loopback-only networking and absence of the checkout and scoring files. The
+actual external-agent image/model route and refusal scoring remain pending.
+The [local demo scorecard](../docs/product-direction/GIS_DEMO_SCORECARD.md)
+reconciles the original pilot and follow-ups and records the UI capture sequence.
+Actual-API fixture and local-model browser runs verified the selected layer.
+The initial real-model run exited with Critic review in progress. A second run
+verified the artifact and displayed Reviewed with the 60-second review budget.
+The installed `qwen3.5:4b` reached the authorization review, where the
+browser assertion could not confirm the exact survey layer. The attempt ended
+before approval or execution. The original model passed the live screenshot
+capture. The README links the outcome still and scorecard. Video remains open.
+
+Spatial analysis follow-up: the read-only `count_points_by_region` operation
+now reuses governed workflow execution and the analytical report. The temporary
+workflow fixture reconciled counts including boundary, overlap, outside and
+invalid points. CRS mismatch stops the analysis. Next qualify one public
+dataset and the live-model planner path, then add rates or inference where a
+defined scientific question supports them. See the
+[GIS analysis acceptance](../docs/product-direction/GIS_BENCHMARK_PLAN.md#spatial-analysis-acceptance).
+
+Line length by region now shares those input and report paths. A projected
+multipart fixture reconciled 29 m across assigned, outside, boundary and overlap
+lengths. Geographic coordinates were rejected. Real road and polygon data still
+need a live-model launcher run. Polygon coverage now measures per-region
+area and percentage after unioning overlapping zones. Use the Turf.js
+coverage roadmap to sequence further GIS capabilities. Standalone planar
+line length and polygon area now share the regional CRS checks. The
+[Turf coverage matrix](../docs/product-direction/TURF_COVERAGE.md) distinguishes
+partial mappings from open operations. Turf steps can now chain same-run
+JSON results with checked dependencies. Cross-engine composition and public
+overlay acceptance remain open. The pinned Turf runtime now routes
+all top-level function exports through a shared JSON operation. Specialized
+helpers use bounded data adapters. Per-function qualification and live-model
+composition remain open. The regular launcher verified the public Natural Earth
+road-length slice against GDAL (47 features, 1,140.89354796672 km).
+
+# Work resume — GIS benchmark before the demo (2026-11-22)
+
+Follow the [GIS benchmark plan](../docs/product-direction/GIS_BENCHMARK_PLAN.md).
+The 27-task inventory, 62-call ceiling, loopback probes and post-execution deadline
+scoring are recorded in the [baseline plan](../docs/product-direction/GIS_BASELINE_RUN_PLAN.md).
+Fresh Planner and Critic requests passed through the mock-only broker during an
+actual synthetic vector conversion. The reviewer checked fixture identity and the
+recorded Critic evidence. Before a paid run, agree on the provider, exact model and
+spending cap, then qualify the external route and its full payload review policy.
+Vultr and paid calls are deferred. Local Ollama is now reachable.
+Continue offline GIS benchmark work using the spatial suite design. The raster
+pilot now checks band count and exact recorded CRS. The frozen reference suite
+is unchanged.
+Preserve archived scores. Broader Phase 2 work remains deferred.
+
+The separate gis-pilot suite scores nine tasks across vector, shapefile and raster
+work and declares one unsupported vector reprojection case. Artifact checks cover
+coordinates, attributes, grid geometry and pixels. Two GeoPackage cases check
+named layers and reject a same-count substitution of the wrong layer. Vector
+reprojection remains unsupported by the current converter. Run the pilot with
+local Ollama once available, then expand supported GIS fixtures.
+
+The ten-case pilot now has a disposable CLI runner with sanitized JSON export.
+The user-run vector case verified its output with review unavailable at its
+15-second limit. The first raster run returned no proposal. The bounded raster
+guidance and advisory reason export have focused tests. See the real-model
+observations in benchmarks/results/gis-pilot-local-4b.json. The full ten-case
+real-model milestone remains open.
+
+The isolated review comparison used one verified synthetic raster execution and
+identical request evidence. The 15s review timed out and the 60s attempt completed
+in 24.68s. It correctly described the spatial facts but overclaimed what was
+absent from its evidence. See benchmarks/results/gis-review-budget-4b.json.
+GIS pilot now uses 60s of separate review after timely execution. Regression
+covers both a timely and a late review marker. The Critic prompt treats missing
+records as outside its view. The focused raster run verified a GeoTIFF and completed real 4B review.
+The full ten-case local 4B milestone is recorded in
+benchmarks/results/gis-pilot-full-local-4b.json. Seven verified with completed
+review, one timed out (GeoPackage layer selection), one returned no proposal
+(mixed geometry), and one was unsupported. Source stable, 825.7 seconds total.
+The targeted Planner follow-ups both passed with completed review. The original
+7/9 stands. Next rerun the complete pilot on one final source version before
+expanding the suite. See benchmarks/results/gis-pilot-two-case-followup-4b.json.
+Reference timing and production review defaults remain unchanged.
+
+The GeoPackage demo CLI rehearsal verified output and completed review after
+one correction (benchmarks/results/gis-demo-rehearsal-4b.json). Reprojection is
+now registered with exact EPSG approval, graph visibility, workflow dispatch and
+reopened verification. The separate gis-reprojection fixture and local 4B case pass with completed
+review. The original ten-case pilot retains its prior gap and scope for comparison.
+
+The vector reprojection browser rehearsal passed on the actual API with fixture
+model replies. EPSG edit cleared approval, fresh approval produced a verified
+artifact, and the missing-source-CRS case stopped without writing. Browser
+script: scripts/gis_reprojection_browser_check.mjs. Real-model UI recording
+remains separate from this test and the earlier local-model CLI scorecard.
 
 # Work resume — P2-D3/K inspection-scope repair verified (2026-11-20, #102)
 

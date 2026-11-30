@@ -438,3 +438,276 @@ def test_authorized_postgis_failure_has_actionable_http_response_without_live_da
         connection.close()
     finally:
         server.shutdown(); server.server_close(); thread.join()
+
+
+def test_vector_reprojection_approval_binds_epsg_and_executes_verified_output(project, monkeypatch):
+    from geoagent_harness.task_actions.workflow import authorize_workflow
+
+    monkeypatch.setenv("ENABLE_WRITE_TOOLS", "true")
+    proposal = result(write=True)
+    step = proposal.plan.steps[0]
+    step.skill = "reproject_vector"
+    step.arguments["target_epsg"] = 3857
+    original = stored_request(project, proposal)
+    review = prepare_workflow(original, project_root=project)
+    assert review["steps"][0]["arguments"]["target_epsg"] == 3857
+    assert review["approval_required_step_ids"] == ["step_1"]
+    approved = authorize_workflow(authorization_request(original, review), project_root=project)
+    files = {key: approved[key] for key in ("plan_approval_filename", "recipe_approval_filename")}
+
+    step.arguments["target_epsg"] = 3395
+    changed = stored_request(project, proposal)
+    changed_review = prepare_workflow(changed, project_root=project)
+    assert changed_review["review_sha256"] != review["review_sha256"]
+    assert changed.confirmed_plan_sha256 != original.confirmed_plan_sha256
+    target = project / "data/output/result.gpkg"
+    with pytest.raises(api.InterfaceApiError):
+        execute_workflow(execute_request(changed, changed_review, **files), project_root=project)
+    assert not target.exists()
+
+    run = execute_workflow(execute_request(original, review, **files), project_root=project)
+    assert run["status"] == "validated_success"
+    assert run["step_results"][0]["validation_outcome"]["passed"]
+    checks = {check["name"]: check["passed"] for check in run["step_results"][0]["validation_outcome"]["checks"]}
+    assert checks["target_crs_matches"] and checks["coordinates_reprojected"]
+    assert target.is_file()
+
+
+def test_spatial_counts_reconcile_ambiguous_and_unassigned_points(project):
+    import geopandas as gpd
+    from shapely.geometry import Point, box
+    from geoagent_harness.capabilities.recipes.execution.handoff import handoff
+
+    gpd.GeoDataFrame(geometry=[Point(0.5, 0.5), Point(2.5, 0.5), Point(1.5, 0.5),
+                               Point(0, 0.5), Point(9, 9), None], crs=4326).to_file(
+        project / "data/input/events.gpkg", layer="events")
+    gpd.GeoDataFrame({"district": ["A", "B", "C"]},
+                     geometry=[box(0, 0, 2, 1), box(1, 0, 3, 1), box(5, 5, 6, 6)],
+                     crs=4326).to_file(project / "data/input/regions.gpkg", layer="districts")
+    proposal = result()
+    proposal.plan.steps[0].skill = "count_points_by_region"
+    proposal.plan.steps[0].arguments = {
+        "path": "data/input/events.gpkg", "right_path": "data/input/regions.gpkg",
+        "region_key": "district", "point_layer": "events", "region_layer": "districts",
+    }
+    request = stored_request(project, proposal)
+    review = prepare_workflow(request, project_root=project)
+    assert review["approval_required_step_ids"] == []
+    run = execute_workflow(execute_request(request, review), project_root=project)
+    assert run["status"] == "completed", run
+    outcome = run["step_results"][0]["outcome"]
+    assert outcome["point_count"] == 6 and outcome["assigned_count"] == 2
+    assert outcome["region_counts"] == [{"region": "A", "count": 1}, {"region": "B", "count": 1},
+                                        {"region": "C", "count": 0}]
+    assert outcome["unassigned"] == {"outside": 1, "boundary": 1, "ambiguous": 1, "invalid": 1}
+    report = handoff({**run, "steps": run["step_results"]})["analytical_markdown"]
+    assert "| ambiguous | 1 |" in report and "| C | 0 |" in report
+    assert list((project / "data/output").iterdir()) == []
+
+
+def test_spatial_counts_reject_mismatched_coordinate_systems(project):
+    import geopandas as gpd
+    from shapely.geometry import Point, box
+    from geoagent_harness.data.spatial.skills.count_points_by_region import count_points_by_region
+
+    gpd.GeoDataFrame(geometry=[Point(0, 0)], crs=4326).to_file(project / "data/input/events.gpkg")
+    gpd.GeoDataFrame({"district": ["A"]}, geometry=[box(-1, -1, 1, 1)], crs=3857).to_file(
+        project / "data/input/regions.gpkg")
+    with pytest.raises(ValueError, match="same CRS"):
+        count_points_by_region({
+            "path": "data/input/events.gpkg", "right_path": "data/input/regions.gpkg",
+            "region_key": "district",
+        }, project)
+
+
+def test_projected_line_lengths_reconcile_holes_boundaries_and_overlaps(project):
+    import geopandas as gpd
+    from shapely.geometry import LineString, MultiLineString, Polygon, box
+    from geoagent_harness.capabilities.recipes.execution.handoff import handoff
+
+    region = Polygon([(0, 0), (10, 0), (10, 10), (0, 10)],
+                     holes=[[(2, 2), (4, 2), (4, 6), (2, 6)]])
+    gpd.GeoDataFrame({"district": ["A", "B", "C", "D"]},
+                     geometry=[region, box(8, 0, 14, 10), box(14, 0, 18, 10), box(25, 0, 30, 10)],
+                     crs=32618).to_file(project / "data/input/regions.gpkg", layer="districts")
+    gpd.GeoDataFrame(geometry=[
+        MultiLineString([[(-1, 3), (19, 3)], [(14, 1), (14, 6)]]),
+        LineString([(2, 8), (6, 8)]),
+    ], crs=32618).to_file(project / "data/input/roads.gpkg", layer="roads")
+    proposal = result()
+    proposal.plan.steps[0].skill = "measure_lines_by_region"
+    proposal.plan.steps[0].arguments = {
+        "path": "data/input/roads.gpkg", "right_path": "data/input/regions.gpkg",
+        "line_layer": "roads", "region_layer": "districts", "region_key": "district",
+    }
+    request = stored_request(project, proposal)
+    review = prepare_workflow(request, project_root=project)
+    assert review["approval_required_step_ids"] == []
+    run = execute_workflow(execute_request(request, review), project_root=project)
+    assert run["status"] == "completed", run
+    outcome = run["step_results"][0]["outcome"]
+    assert outcome["line_count"] == 2 and outcome["total_metres"] == 29
+    assert outcome["assigned_metres"] == 18
+    assert outcome["unassigned_metres"] == {"outside": 4, "boundary": 5, "ambiguous": 2}
+    assert outcome["region_lengths"] == [
+        {"region": "A", "metres": 10}, {"region": "B", "metres": 4},
+        {"region": "C", "metres": 4}, {"region": "D", "metres": 0},
+    ]
+    report = handoff({**run, "steps": run["step_results"]})["analytical_markdown"]
+    assert "| boundary | 5.0 |" in report and "| D | 0.0 |" in report
+    assert list((project / "data/output").iterdir()) == []
+
+
+def test_line_mask_counts_overlaps_once_and_reports_undefined_share(project):
+    import geopandas as gpd
+    from shapely.geometry import LineString, box
+    from geoagent_harness.task_actions.workflow_runs import RunRequest, run_action
+
+    inputs = project / "data/input"
+    gpd.GeoDataFrame(geometry=[LineString([(0, 1), (10, 1)])], crs=32618).to_file(inputs / "roads.gpkg")
+    gpd.GeoDataFrame({"district": ["A", "B"]}, geometry=[box(-1, 0, 11, 2), box(20, 0, 30, 2)],
+                     crs=32618).to_file(inputs / "regions.gpkg")
+    gpd.GeoDataFrame(geometry=[box(0, 0, 4, 2), box(2, 0, 6, 2)],
+                     crs=32618).to_file(inputs / "hazards.gpkg")
+    proposal = result()
+    proposal.plan.steps[0].skill = "measure_lines_by_region"
+    proposal.plan.steps[0].arguments = {
+        "path": "data/input/roads.gpkg", "right_path": "data/input/regions.gpkg",
+        "region_key": "district", "mask_path": "data/input/hazards.gpkg",
+    }
+    request = stored_request(project, proposal)
+    review = prepare_workflow(request, project_root=project)
+    durable = run_action(RunRequest(action="start", workflow=execute_request(request, review)),
+                         project_root=project, background=False)
+    assert durable["status"] == "completed", durable
+    assert durable["steps"][0]["outcome"]["region_lengths"] == [
+        {"region": "A", "metres": 10, "masked_metres": 6, "masked_percent": 60},
+        {"region": "B", "metres": 0, "masked_metres": 0, "masked_percent": None},
+    ]
+    handoff_result = run_action(RunRequest(action="report", run_id=durable["run_id"]),
+                                project_root=project)["handoff"]
+    report = handoff_result["analytical_markdown"]
+    exposure_map = handoff_result["exposure_map"]
+    assert exposure_map["crs"] == "EPSG:32618"
+    from pyproj import CRS
+
+    georeference = exposure_map["georeference"]
+    assert CRS.from_wkt(georeference["crs_wkt"]).to_epsg() == 32618
+    assert (georeference["west"], georeference["north"]) == (-1, 2)
+    assert len(exposure_map["labels"]) == 2
+    assert exposure_map["boundaries"] and exposure_map["streets"] and exposure_map["exposed"]
+    assert not exposure_map["truncated"]
+    assert "Highest exposed length is 0.006 km (A)." in report
+    assert "Highest exposed share is 60% (A)." in report
+    assert "| A | 0.01 | 0.006 | 60 | 1 |" in report
+    assert "| B | 0 | 0 | Undefined | — |" in report
+
+
+def test_line_measurement_rejects_geographic_units(project):
+    import geopandas as gpd
+    from shapely.geometry import LineString, box
+    from geoagent_harness.data.spatial.skills.measure_lines_by_region import measure_lines_by_region
+
+    gpd.GeoDataFrame(geometry=[LineString([(0, 0), (1, 1)])], crs=4326).to_file(
+        project / "data/input/roads.gpkg")
+    gpd.GeoDataFrame({"district": ["A"]}, geometry=[box(-1, -1, 2, 2)], crs=4326).to_file(
+        project / "data/input/regions.gpkg")
+    with pytest.raises(ValueError, match="projected CRS with metre axes"):
+        measure_lines_by_region({
+            "path": "data/input/roads.gpkg", "right_path": "data/input/regions.gpkg",
+            "region_key": "district",
+        }, project)
+
+
+def test_polygon_coverage_unions_overlaps_and_preserves_holes(project):
+    import geopandas as gpd
+    from shapely.geometry import MultiPolygon, Polygon, box
+    from geoagent_harness.capabilities.recipes.execution.handoff import handoff
+
+    first = Polygon([(0, 0), (10, 0), (10, 10), (0, 10)],
+                    holes=[[(2, 2), (4, 2), (4, 4), (2, 4)]])
+    gpd.GeoDataFrame({"district": ["A", "B", "C"]},
+                     geometry=[first, box(10, 0, 20, 10), box(20, 0, 30, 10)],
+                     crs=6933).to_file(project / "data/input/regions.gpkg", layer="districts")
+    gpd.GeoDataFrame(geometry=[MultiPolygon([box(0, 0, 6, 10)]),
+                               MultiPolygon([box(4, 0, 8, 10), box(12, 0, 14, 2)])],
+                     crs=6933).to_file(project / "data/input/zones.gpkg", layer="zones")
+    proposal = result()
+    proposal.plan.steps[0].skill = "measure_polygon_coverage"
+    proposal.plan.steps[0].arguments = {
+        "path": "data/input/zones.gpkg", "right_path": "data/input/regions.gpkg",
+        "zone_layer": "zones", "region_layer": "districts", "region_key": "district",
+    }
+    request = stored_request(project, proposal)
+    review = prepare_workflow(request, project_root=project)
+    assert review["approval_required_step_ids"] == []
+    run = execute_workflow(execute_request(request, review), project_root=project)
+    assert run["status"] == "completed", run
+    rows = run["step_results"][0]["outcome"]["region_coverage"]
+    assert rows == [
+        {"region": "A", "total_m2": 96.0, "covered_m2": 76.0, "covered_percent": pytest.approx(79.166667)},
+        {"region": "B", "total_m2": 100.0, "covered_m2": 4.0, "covered_percent": 4.0},
+        {"region": "C", "total_m2": 100.0, "covered_m2": 0.0, "covered_percent": 0.0},
+    ]
+    report = handoff({**run, "steps": run["step_results"]})["analytical_markdown"]
+    assert "| A | 96.0 | 76.0 | 79.1667 |" in report and "| C | 100.0 | 0.0 | 0 |" in report
+    assert list((project / "data/output").iterdir()) == []
+
+
+@pytest.mark.parametrize("epsg", [4326, 3857])
+def test_polygon_coverage_rejects_non_equal_area_crs(project, epsg):
+    import geopandas as gpd
+    from shapely.geometry import box
+    from geoagent_harness.data.spatial.skills.measure_polygon_coverage import measure_polygon_coverage
+
+    gpd.GeoDataFrame({"district": ["A"]}, geometry=[box(0, 0, 1, 1)], crs=epsg).to_file(
+        project / "data/input/regions.gpkg")
+    with pytest.raises(ValueError, match="equal-area projection"):
+        measure_polygon_coverage({
+            "path": "data/input/regions.gpkg", "right_path": "data/input/regions.gpkg",
+            "region_key": "district",
+        }, project)
+
+
+@pytest.mark.parametrize("metric,epsg,expected,unit", [
+    ("length", 32618, 9, "m"),
+    ("length", 32618, 0.009, "km"),
+    ("area", 6933, 12, "m²"),
+])
+def test_standalone_vector_measurement_workflow(project, metric, epsg, expected, unit):
+    import geopandas as gpd
+    from shapely.geometry import LineString, MultiLineString, Polygon
+    from geoagent_harness.capabilities.recipes.execution.handoff import handoff
+
+    geometries = (
+        [MultiLineString([[(0, 0), (3, 4)], [(0, 8), (0, 10)]]), LineString([(0, 0), (2, 0)])]
+        if metric == "length" else
+        [Polygon([(0, 0), (4, 0), (4, 4), (0, 4)], holes=[[(1, 1), (1, 3), (3, 3), (3, 1)]])]
+    )
+    gpd.GeoDataFrame(geometry=geometries, crs=epsg).to_file(project / "data/input/features.gpkg")
+    proposal = result()
+    proposal.plan.steps[0].skill = "measure_vector_geometry"
+    proposal.plan.steps[0].arguments = {"path": "data/input/features.gpkg", "metric": metric}
+    if unit == "km":
+        proposal.plan.steps[0].arguments["length_unit"] = unit
+    request = stored_request(project, proposal)
+    review = prepare_workflow(request, project_root=project)
+    assert review["approval_required_step_ids"] == []
+    run = execute_workflow(execute_request(request, review), project_root=project)
+    assert run["status"] == "completed", run
+    outcome = run["step_results"][0]["outcome"]
+    assert outcome["total"] == expected and outcome["unit"] == unit
+    assert outcome["feature_count"] == len(geometries)
+    report = handoff({**run, "steps": run["step_results"]})["analytical_markdown"]
+    assert "Vector measurement" in report and f"| {metric} | {unit} |" in report
+    assert list((project / "data/output").iterdir()) == []
+
+
+def test_standalone_area_rejects_web_mercator(project):
+    import geopandas as gpd
+    from shapely.geometry import box
+    from geoagent_harness.data.spatial.skills.measure_vector_geometry import measure_vector_geometry
+
+    gpd.GeoDataFrame(geometry=[box(0, 0, 2, 2)], crs=3857).to_file(project / "data/input/features.gpkg")
+    with pytest.raises(ValueError, match="equal-area projection"):
+        measure_vector_geometry({"path": "data/input/features.gpkg", "metric": "area"}, project)

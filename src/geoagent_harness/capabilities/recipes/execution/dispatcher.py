@@ -8,10 +8,10 @@ from typing import Any
 from pydantic import ValidationError
 
 from geoagent_harness.platform.settings import MCPSettings
-from geoagent_harness.contracts.recipes import ConvertRasterRecipeArguments, ConvertVectorRecipeArguments, GenerateReportRecipeArguments, InspectVectorRecipeArguments, LoadVectorToPostGISRecipeArguments, RecipeExecutionEnvelope, RecipeStepExecutionResult, InspectRasterRecipeArguments, ValidatePostGISLayerRecipeArguments
+from geoagent_harness.contracts.recipes import ConvertRasterRecipeArguments, ConvertVectorRecipeArguments, ReprojectVectorRecipeArguments, GenerateReportRecipeArguments, InspectVectorRecipeArguments, LoadVectorToPostGISRecipeArguments, RecipeExecutionEnvelope, RecipeStepExecutionResult, InspectRasterRecipeArguments, ValidatePostGISLayerRecipeArguments
 from geoagent_harness.contracts.redaction import redact_value
 from geoagent_harness.contracts.skill_registry import SkillRegistry, SkillAccess, SkillStatus
-from geoagent_harness.data.spatial.skills.convert_vector.service import ConvertVectorError, convert_vector
+from geoagent_harness.data.spatial.skills.convert_vector.service import ConvertVectorError, convert_vector, reproject_vector_to_geopackage
 from geoagent_harness.data.spatial.skills.convert_raster.schemas import ConvertRasterArguments
 from geoagent_harness.data.spatial.skills.convert_raster.service import ConvertRasterError, convert_raster
 from geoagent_harness.data.spatial.skills.inspect_vector.service import InspectVectorError, inspect_vector
@@ -25,10 +25,16 @@ from geoagent_harness.data.spatial.skills.inspect_raster.service import inspect_
 
 
 _EXPECTED_ENTRYPOINTS = {
+    "turf_analysis": "geoagent_harness.data.spatial.skills.turf_analysis:turf_analysis",
+    "measure_vector_geometry": "geoagent_harness.data.spatial.skills.measure_vector_geometry:measure_vector_geometry",
+    "measure_polygon_coverage": "geoagent_harness.data.spatial.skills.measure_polygon_coverage:measure_polygon_coverage",
+    "measure_lines_by_region": "geoagent_harness.data.spatial.skills.measure_lines_by_region:measure_lines_by_region",
+    "count_points_by_region": "geoagent_harness.data.spatial.skills.count_points_by_region:count_points_by_region",
     "inspect_vector": (
         "geoagent_harness.skills.inspect_vector."
         "service:inspect_vector"
     ),
+    "reproject_vector": "geoagent_harness.data.spatial.skills.convert_vector.service:reproject_vector_to_geopackage",
     "convert_vector": (
         "geoagent_harness.skills.convert_vector."
         "service:convert_vector"
@@ -213,6 +219,41 @@ def _dispatch_recipe_step(
                 status = 'completed_pending_validation'
             validation_performed = False
 
+        elif step.skill_id == "turf_analysis":
+            from geoagent_harness.data.spatial.skills.turf_analysis import turf_analysis
+            upstream = {key: item.execution.result for key, item in (completed_results or {}).items()
+                        if item.skill_id == 'turf_analysis' and item.status == 'completed'}
+            try:
+                value = turf_analysis(step.arguments, settings.project_root, step_results=upstream)
+            except ValueError as error:
+                raise RecipeDispatchError(f'{step_id}: {error}') from error
+            status = "completed"
+            validation_performed = False
+
+        elif step.skill_id == "measure_vector_geometry":
+            from geoagent_harness.data.spatial.skills.measure_vector_geometry import measure_vector_geometry
+            value = measure_vector_geometry(step.arguments, settings.project_root)
+            status = "completed"
+            validation_performed = False
+
+        elif step.skill_id == "measure_polygon_coverage":
+            from geoagent_harness.data.spatial.skills.measure_polygon_coverage import measure_polygon_coverage
+            value = measure_polygon_coverage(step.arguments, settings.project_root)
+            status = "completed"
+            validation_performed = False
+
+        elif step.skill_id == "measure_lines_by_region":
+            from geoagent_harness.data.spatial.skills.measure_lines_by_region import measure_lines_by_region
+            value = measure_lines_by_region(step.arguments, settings.project_root)
+            status = "completed"
+            validation_performed = False
+
+        elif step.skill_id == "count_points_by_region":
+            from geoagent_harness.data.spatial.skills.count_points_by_region import count_points_by_region
+            value = count_points_by_region(step.arguments, settings.project_root)
+            status = "completed"
+            validation_performed = False
+
         elif step.skill_id == "inspect_vector":
             arguments = (
                 InspectVectorRecipeArguments.model_validate(
@@ -226,6 +267,16 @@ def _dispatch_recipe_step(
             )
 
             status = "completed"
+            validation_performed = False
+
+        elif step.skill_id == "reproject_vector":
+            arguments = ReprojectVectorRecipeArguments.model_validate(step.arguments)
+            value = reproject_vector_to_geopackage(
+                path=Path(arguments.path), target_path=Path(arguments.target_path),
+                target_epsg=arguments.target_epsg, settings=settings,
+                source_layer=arguments.source_layer, target_layer=arguments.target_layer,
+            )
+            status = "completed_pending_validation"
             validation_performed = False
 
         elif step.skill_id == "convert_vector":

@@ -1,6 +1,7 @@
 """Tests for controlled vector conversion execution."""
 
 from pathlib import Path
+import shutil
 
 import geopandas as gpd
 import pytest
@@ -226,3 +227,66 @@ def test_rejects_missing_target_parent(
         )
 
     assert target.exists() is False
+
+
+def test_reproject_vector_changes_coordinates_and_preserves_attributes(tmp_path):
+    from geoagent_harness.data.spatial.skills.convert_vector.service import reproject_vector_to_geopackage
+
+    source = Path(__file__).resolve().parents[1] / "benchmarks/tasks/e-convert-001/input/points.geojson"
+    staged = tmp_path / "input"
+    staged.mkdir()
+    shutil.copyfile(source, staged / "points.geojson")
+    output = tmp_path / "output"
+    output.mkdir()
+    config = MCPSettings(input_root=staged, output_root=output, enable_write_tools=True)
+    target = output / "projected.gpkg"
+    reproject_vector_to_geopackage(path=staged / "points.geojson", target_path=target,
+                                  target_epsg=3857, settings=config)
+    result = gpd.read_file(target, engine="pyogrio").sort_values("id")
+    assert result.crs.to_epsg() == 3857
+    assert list(result["name"]) == ["Alpha", "Beta"]
+    assert list(result.geometry.x) == pytest.approx([0, 111319.490793], abs=0.001)
+    assert list(result.geometry.y) == pytest.approx([0, 111325.142866], abs=0.001)
+
+
+def test_reproject_vector_rejects_relabelled_coordinates_before_publication(tmp_path, monkeypatch):
+    from shapely.geometry import Point
+    from geoagent_harness.data.spatial.skills.convert_vector import service
+
+    input_root = tmp_path / "input"
+    input_root.mkdir()
+    source = input_root / "points.gpkg"
+    gpd.GeoDataFrame({"name": ["point"]}, geometry=[Point(1, 1)], crs=4326).to_file(source)
+    config = MCPSettings(input_root=input_root, output_root=tmp_path, enable_write_tools=True)
+    target = tmp_path / "projected.gpkg"
+    original_writer = service._default_writer
+
+    def relabel(frame, *, path, driver, layer):
+        original = gpd.read_file(source)
+        original_writer(original.set_crs(frame.crs, allow_override=True), path=path, driver=driver, layer=layer)
+
+    monkeypatch.setattr(service, "_default_writer", relabel)
+    with pytest.raises(ConvertVectorError, match="differs from the expected reprojection"):
+        service.reproject_vector_to_geopackage(
+            path=source, target_path=target, target_epsg=3857, settings=config,
+        )
+    assert not target.exists()
+    assert not list(tmp_path.glob(".projected.*"))
+
+
+def test_reproject_vector_missing_source_crs_does_not_publish(tmp_path):
+    from shapely.geometry import Point
+    from geoagent_harness.data.spatial.skills.convert_vector.service import reproject_vector_to_geopackage
+
+    input_root = tmp_path / "input"
+    input_root.mkdir()
+    source = input_root / "missing-crs.gpkg"
+    with pytest.warns(UserWarning, match="crs"):
+        gpd.GeoDataFrame({"name": ["point"]}, geometry=[Point(1, 1)]).to_file(
+            source, engine="pyogrio",
+        )
+    config = MCPSettings(input_root=input_root, output_root=tmp_path, enable_write_tools=True)
+    target = tmp_path / "projected.gpkg"
+    with pytest.raises(ConvertVectorError, match="CRS"):
+        reproject_vector_to_geopackage(path=source, target_path=target, target_epsg=3857, settings=config)
+    assert not target.exists()

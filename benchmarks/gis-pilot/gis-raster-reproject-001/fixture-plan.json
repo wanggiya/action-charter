@@ -1,0 +1,18 @@
+{
+  "summary": "Bounded synthetic workflow",
+  "steps": [
+    {
+      "step_id": "step_1",
+      "skill": "convert_raster",
+      "purpose": "Reproject the raster",
+      "arguments": {
+        "path": "data/input/grid.tif",
+        "target_path": "data/output/grid-3857.tif",
+        "target_crs": "EPSG:3857",
+        "resampling": "nearest"
+      },
+      "requires_approval": true,
+      "validation_required": true
+    }
+  ]
+}

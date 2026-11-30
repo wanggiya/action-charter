@@ -135,12 +135,20 @@ def recorded_report(outcome):
         'Counts cover the recorded complete table, not the preview rows. Row counts are not distinct-person counts. '
         'No source was reread and no model or workflow was run to produce this report. '
         'A saved hash identifies the inspected version, not current file freshness.',
-        '## Missingness and field coverage',
         'Metadata missingness: ' + ('native nulls; empty text is reported separately.' if native else
             'empty CSV cells only; literal markers such as ? and NA remain values.'),
         'Profile distinct/repeat counts exclude empty analytical cells and explicitly declared missing tokens. '
         'Once-only means values occurring exactly once; excess occurrences means occurrences after the first. '
         'Unavailable cardinality is not a sampled estimate. Roles are candidates; identifiers and codes are not automatically measurements.']
+    identifiers = [[name, *field[2:]] for name in columns
+                   if (field := fields.get(name)) and field[1] == 'identifier']
+    if identifiers:
+        parts += ['## Candidate keys and repeated entities',
+                  _table(['Field', 'Distinct nonmissing', 'Once-only values', 'Repeated values',
+                          'Excess occurrences'], identifiers),
+                  'Check candidate keys for missing and repeated values. Repeated values count '
+                  'identifiers appearing more than once. Excess occurrences count rows after '
+                  'each identifier’s first appearance.']
     table, cardinality = [], []
     for name in columns:
         field, hint = fields.get(name), hints.get(name, {})
@@ -155,6 +163,7 @@ def recorded_report(outcome):
             field[3] if field and field[3] is not None else 'Not calculated',
             field[4] if field and field[4] is not None else 'Not calculated',
             field[5] if field and field[5] is not None else 'Not calculated'])
+    parts.append('## Missingness and field coverage')
     parts.append(_table(['Field', 'Storage type', 'Candidate role', 'Missing', 'Missing %', 'Empty text'], table))
     parts += ['## Distinct and repeated values',
         _table(['Field', 'Distinct nonmissing', 'Once-only values', 'Repeated values', 'Excess occurrences'], cardinality)]

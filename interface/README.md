@@ -2,6 +2,18 @@
 
 This is the frontend developer guide. For product capabilities and one-command startup, use the [root README](../README.md). The browser provides graph/evidence views, reviewed planning and governed recipe actions through the loopback backend; it does not itself enforce or grant execution authority.
 
+## Alternate demo frontend
+
+With the normal ActionCharter launcher running, open
+`http://127.0.0.1:5173/?ui=studio` for the proposed demo presentation. The
+left rail uses the Governed Flow icon and links to Ask, Data, Plan & approve,
+Results, Evidence, and Settings. Ask places input references and recorded Data
+Cards beside the chat. Data opens a searchable list of the sources logged in execution history. Plan presents the operation sequence and the exact
+review, with graph editing available in the plan view. Exposure results pair
+the saved map with district rankings and the downloadable report. Use the
+header to switch light and dark. Both presentations share chats, validation,
+authorization, and run history. The base URL opens the standard frontend.
+
 ## Technology
 
 - React 19 provides the component model and interaction state.

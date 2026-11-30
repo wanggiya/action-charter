@@ -105,6 +105,8 @@ def send_post_error(self, route_context, exc):
             if isinstance(exc, route_context.services.ModelClientError):
                 message, code = (str(exc), exc.code)
                 guidance = 'The model did not finish before MODEL_TIMEOUT_SECONDS. The saved workflow is preserved; nothing executed and the timed-out call is not retried automatically. Request diagnostics show the stage, bytes and elapsed time when available. In Settings → Model service, try Reasoning effort None for a compatible model, fewer selected skills, or a smaller installed model. Saved project reasoning settings apply to new requests without a launcher restart. Inspect Ollama logs if it still times out; timeout alone does not prove context overflow.' if code == 'model_timeout' else 'The configured endpoint rejected JSON-schema output. Check its structured-output support. For a compatible endpoint that only supports JSON mode, explicitly set MODEL_RESPONSE_FORMAT=json_object in the launcher environment and restart. No automatic fallback or retry occurred.' if code == 'model_response_format_rejected' else 'Planner reached its call or configured time limit. Review request diagnostics; reduce the scope or adjust trusted launcher settings. Nothing executed.' if code == 'planner_budget_exhausted' else 'Check the exact installed model name and endpoint in Settings. HTTP 404 can indicate a missing model or unsupported route.'
+                if code == 'model_http_unavailable':
+                    guidance = 'The model provider returned a temporary service error. Check its server or runner logs at the time of the failure for the exact cause. Confirm a small request works with the same model and endpoint before retrying. Nothing executed and no automatic retry occurred.'
                 if code == 'model_data_class_blocked':
                     from geoagent_harness.platform.model_gateway.diagnostics import model_failure
                     guidance = model_failure(exc)['retry_guidance']
@@ -125,7 +127,7 @@ def send_post_error(self, route_context, exc):
         self._send(HTTPStatus.CONFLICT, {'error': str(exc), 'code': 'write_policy_blocked', 'execution_performed': False})
         return True
     if isinstance(exc, (route_context.services.SkillRegistryError, OSError, ValueError)):
-        if self.path in {'/api/v1/analysis/view', '/api/v1/chat/history'}:
+        if self.path in {'/api/v1/analysis/view', '/api/v1/chat/history', '/api/v1/analysis/protected-release'}:
             self._send(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': route_context.services.redact_text(str(exc))[:600], 'approval_performed': False, 'execution_performed': False})
             return True
         if self.path in {'/api/v1/reusable-recipes', '/api/v1/workflow/runs'}:

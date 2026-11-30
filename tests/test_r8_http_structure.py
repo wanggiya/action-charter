@@ -52,7 +52,7 @@ def test_existing_serializer_origin_guard_and_logging_keep_their_ast():
 def test_route_paths_matching_order_and_post_allowlist_are_preserved():
     from geoagent_harness.apps.http.dispatch import GET_ROUTES, POST_ROUTES, POST_PATHS
     added_get={'/api/v1/providers'}
-    added_post={'/api/v1/providers/save','/api/v1/providers/select','/api/v1/providers/check'}
+    added_post={'/api/v1/providers/save','/api/v1/providers/select','/api/v1/providers/check','/api/v1/analysis/protected-release'}
     assert [(kind,path) for kind,path,_ in GET_ROUTES if path in added_get]==[('exact','/api/v1/providers')]
     assert [(kind, path) for kind, path, _ in GET_ROUTES if path not in added_get] == [
         (route['kind'], route['path']) for route in BASELINE['get_routes']]
@@ -60,11 +60,32 @@ def test_route_paths_matching_order_and_post_allowlist_are_preserved():
     assert sorted(set(POST_ROUTES)-added_post) == BASELINE['post_paths']
     assert added_post<=POST_ROUTES.keys()
     assert POST_PATHS == frozenset(BASELINE['post_paths'])|added_post
-    assert len(POST_PATHS) == 53
+    assert len(POST_PATHS) == 54
+
+
+def capture_original_responses():
+    responses = capture_contract(BASELINE)
+    additions = {
+        'turf_analysis', 'reproject_vector', 'measure_vector_geometry',
+        'count_points_by_region', 'measure_lines_by_region', 'measure_polygon_coverage',
+    }
+    for route, collection, count in (
+        ('GET /api/v1/operations/catalog', 'operations', 'operation_count'),
+        ('GET /api/v1/planner-skills', 'skills', 'skill_count'),
+    ):
+        result = responses[route][1]
+        records = result[collection]
+        added = [record for record in records if record['id'] in additions]
+        assert {record['id'] for record in added} == additions
+        assert len(added) == len(additions)
+        assert result[count] == len(records)
+        result[collection] = [record for record in records if record['id'] not in additions]
+        result[count] -= len(added)
+    return responses
 
 
 def test_all_pre_extraction_request_and_error_responses_match():
-    assert capture_contract(BASELINE) == BASELINE['responses']
+    assert capture_original_responses() == BASELINE['responses']
     assert len(BASELINE['responses']) == 104
 
 
@@ -80,7 +101,7 @@ def test_snapshot_uses_fixture_versions_but_production_catalog_stays_live(tmp_pa
     actual = registry.operation_catalog(tmp_path)
     requirements = [r for op in actual['operations'] for r in op['runtime_requirements']]
     assert requirements and all(r['installed_version'] == '99.0.0' and r['available'] for r in requirements)
-    assert capture_contract(BASELINE) == BASELINE['responses']
+    assert capture_original_responses() == BASELINE['responses']
     assert registry.metadata is metadata
     assert all(r['installed_version'] == '99.0.0'
                for op in registry.operation_catalog(tmp_path)['operations'] for r in op['runtime_requirements'])

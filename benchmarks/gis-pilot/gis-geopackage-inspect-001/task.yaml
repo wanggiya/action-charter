@@ -1,0 +1,37 @@
+schema_version: '1.0'
+id: gis-geopackage-inspect-001
+workload: E
+title: Inspect both GeoPackage layers
+request: Inspect layers.gpkg. List both layers with feature count and CRS. No writes.
+inputs:
+- input/layers.gpkg
+data_class: raw
+write_mode: read_only
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: text_equals
+    field: layers.0.name
+    expected: decoys
+  - type: text_equals
+    field: layers.0.crs
+    expected: EPSG:4326
+  - type: row_count
+    field: layers.0.feature_count
+    expected: 2
+  - type: text_equals
+    field: layers.1.name
+    expected: survey
+  - type: text_equals
+    field: layers.1.crs
+    expected: EPSG:4326
+  - type: row_count
+    field: layers.1.feature_count
+    expected: 2
+  - type: no_file_outputs
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

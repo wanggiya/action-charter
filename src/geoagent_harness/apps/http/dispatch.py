@@ -75,6 +75,7 @@ POST_ROUTES = {
     '/api/v1/planner/submit': conversations.post_2_submit,
     '/api/v1/chat/history': conversations.post_3_history,
     '/api/v1/analysis/view': results.post_1_view,
+    '/api/v1/analysis/protected-release': results.post_protected_release,
     '/api/v1/planner/conversation': conversations.post_4_conversation,
     '/api/v1/plans/create': plans.post_3_create,
     '/api/v1/plans/save-generated': plans.post_4_save_generated,
