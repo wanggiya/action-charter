@@ -23,6 +23,12 @@ def source_skill(path):
 
 def bounded_read(root, *, action, path, source_sha256=None, delimiter=',', preview_rows=5, checkpoint=None, timeout=30, view_options=None, source_identity=None, on_metadata=None, analysis=None, max_seconds=None, max_input_bytes=None):
     from geoagent_harness.contracts.errors import InterfaceApiError
+    from geoagent_harness.platform.storage.protected_sources import protected_source_digest
+
+    codebook = (analysis or {}).get('codebook_path')
+    if any(protected_source_digest(root, candidate) is not None
+           for candidate in (path, codebook) if isinstance(candidate, str) and candidate.lower().endswith('.csv')):
+        raise InterfaceApiError('This CSV is protected. Open its saved protected group counts instead.')
     if sys.platform != 'linux':
         raise InterfaceApiError('Inspection on send currently requires the Linux bounded reader; use reviewed Execute')
     source = str(Path(__import__('geoagent_harness').__file__).resolve().parent.parent)

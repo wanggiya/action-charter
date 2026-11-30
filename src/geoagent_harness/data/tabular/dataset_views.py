@@ -30,6 +30,11 @@ def _bound(root,request):
     profiles=[o['result'].get('dataset_profile') for o in (state.get('analytical_session') or {}).get('observations',[]) if isinstance(o.get('result'),dict)]
     matches=[p for p in profiles if p and p.get('source_sha256')==request.source_sha256 and (p.get('artifact') or {}).get('sha256')==request.profile_sha256]
     if len(matches)!=1:raise ValueError('Profile does not belong to this chat; reopen its recorded outcome')
+    from geoagent_harness.platform.storage.protected_sources import protected_source_digest
+
+    source = matches[0]['source']
+    if source.lower().endswith('.csv') and not source.startswith('data/output/') and protected_source_digest(root, source) is not None:
+        raise ValueError('This CSV is protected. Open its saved protected group counts instead.')
     return state,matches[0]
 
 

@@ -188,7 +188,17 @@ def _response(state: Conversation, changed: bool, models=None, root=None):
         message_count=len(state.messages), available_count=len(state.allowed_skill_ids))
     payload['task_history_preview'] = _history(state.messages, True)[0]
     payload['task_message_count'] = len(state.messages)
-    if state.capability_candidate and root is not None:
+    if root is not None and state.analytical_session is not None:
+        from geoagent_harness.platform.storage.protected_sources import protected_analytical_snapshot
+
+        if protected_analytical_snapshot(root, state.analytical_session):
+            payload['analytical_session'] = None
+            payload['task_title'] = 'Protected analytical history'
+            for key in ('context_usage', 'agent_coordination', 'agent_attempt', 'recipe_candidate', 'capability_candidate', 'planner_result'):
+                payload[key] = None
+            payload['messages'] = [Entry(role='assistant', content='This chat contains an earlier analysis of a protected CSV. Open its saved protected group counts or start a fresh chat.').model_dump(mode='json')]
+            payload['task_history_preview'] = []
+    if payload['capability_candidate'] and root is not None:
         installed=installed_packages(root).get(state.capability_candidate['operation_id'])
         payload['capability_candidate']['installed']=bool(installed and package_sha(installed)==state.capability_candidate['package_sha256'])
     if root is not None:
@@ -196,7 +206,7 @@ def _response(state: Conversation, changed: bool, models=None, root=None):
         payload['method_helper'] = observe(root, state.conversation_id, state.planner_result, models or ARGUMENTS)
     payload['conversation_memory'] = {'scope': 'conversation', 'message_count': len(state.messages),
                                       'cross_conversation_memory': False, 'semantic_summary_available': False}
-    if state.planner_result is not None:
+    if payload['planner_result'] is not None:
         payload['planner_result'] = {
             **state.planner_result.model_dump(mode='json'),
             'schema_version': '1.0', 'status': 'planned_not_saved',
@@ -406,6 +416,19 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         available = list(dict.fromkeys(selected + ([step.skill for step in base.plan.steps] if base else []))) if selected else list(models)
         from geoagent_harness.capabilities.registry.registry import planning_dependencies
         available = planning_dependencies(available, root)
+        explicit_sources = _input_references(request.message, root)['existing_supplied_paths']
+        from geoagent_harness.task_actions.protected_releases import planner_release_summary
+
+        referenced_sources = explicit_sources or ([followup['source']] if followup and followup.get('source') else [])
+        if state.analytical_session is not None:
+            from geoagent_harness.platform.storage.protected_sources import protected_analytical_snapshot
+
+            if protected_analytical_snapshot(root, state.analytical_session):
+                raise InterfaceApiError('This chat has a saved analysis of a protected CSV. Use a fresh chat or open its saved protected group counts.')
+        protected_reply = planner_release_summary(root, referenced_sources)
+        if protected_reply is not None:
+            from geoagent_harness.task_actions.inspection_planning import save_clarification
+            return save_clarification(root, path, state, request, selected, models, protected_reply)
         if followup is not None and not request.method_id and not request.successful_method_id:
             from geoagent_harness.task_actions.inspection_planning import plan_for_followup, save_turn, save_clarification
             if followup.get('question'):
@@ -422,7 +445,6 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         if source_question:
             from geoagent_harness.task_actions.inspection_planning import save_clarification
             return save_clarification(root, path, state, request, selected, models, source_question)
-        explicit_sources=_input_references(request.message,root)['existing_supplied_paths']
         incompatible_inspectors=set()
         if explicit_sources:
             from geoagent_harness.contracts.inspection_formats import INSPECTOR_SUFFIXES, source_inspector
@@ -560,6 +582,12 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         system['selected_skill_requirements']=[item for item in system.get('selected_skill_requirements',[]) if item['skill'] in supplied_schemas]
         system['required_skill_arguments']={key:value for key,value in system.get('required_skill_arguments',{}).items() if key in supplied_schemas}
         system['operation_argument_schemas'] = {name: ({'$ref':'#/installed_adapter_argument_schema'} if name.startswith('ext_') else compact_schema(models[name].model_json_schema())) for name in supplied_schemas}
+        if 'turf_analysis' in supplied_schemas and re.search(r'\b(?:turf|overlay|intersect|union|clip|buffer)\b', request.message, re.I):
+            system['mandatory_rules'].append(
+                "For a multi-step Turf analysis, pass an upstream operation's computed JSON with "
+                '{"$step":"step_1"} and declare that step in depends_on. Use {"$input":0} for '
+                'declared JSON inputs. Never invent intermediate file paths or report an uncomputed result.'
+            )
         if any(name in system['operation_argument_schemas'] for name in ('import_csv_to_postgres','validate_postgres_import')):
             from geoagent_harness.data.databases.postgres.bindings import known_sources
             for name in ('import_csv_to_postgres','validate_postgres_import'):
@@ -607,7 +635,64 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         system['reply_shape_example'] = {'message': 'Which file should I inspect?', 'plan': None, 'approval_performed': False, 'execution_performed': False}
         system['conversion_clarification_example'] = {'message': 'Where should I save the GeoPackage? You can use data/output/sample_points.gpkg. No database schema is needed for this file conversion.', 'plan': None}
         system['conversion_arguments_example'] = {'path': 'data/input/sample_points.geojson', 'target_path': 'data/output/sample_points.gpkg'}
+        if ('convert_raster' in supplied_schemas
+                and re.search(r'\breproject\b', request.message, re.I)
+                and re.search(r'\.tiff?\b', request.message, re.I)):
+            system.pop('conversion_clarification_example', None)
+            system.pop('conversion_arguments_example', None)
+            if set(supplied_schemas) <= {'convert_raster', 'inspect_raster'}:
+                system.pop('tabular_dataflow_example', None)
+                system.pop('reply_shape_example', None)
+            system['raster_reprojection_guidance'] = (
+                'Use convert_raster for a requested GeoTIFF reprojection. Map the input raster to path, '
+                'the requested output to target_path, the EPSG identifier to target_crs and the requested '
+                'method to resampling (nearest for nearest-neighbor). If input, target CRS and output '
+                'are supplied, propose the workflow now. Later review and execution are separate.'
+            )
+        if 'convert_vector' in supplied_schemas and set(supplied_schemas) <= {'inspect_vector', 'convert_vector'}:
+            system.pop('tabular_dataflow_example', None)
+            system.pop('reply_shape_example', None)
+            system.pop('conversion_clarification_example', None)
+            system['vector_layer_guidance'] = (
+                'For a named GeoPackage input layer, set source_layer on convert_vector. '
+                'Use the specified source and target paths. Preserve the source CRS.'
+            )
+        if 'reproject_vector' in supplied_schemas and set(supplied_schemas) <= {'inspect_vector', 'reproject_vector'}:
+            for example in ('tabular_dataflow_example', 'reply_shape_example',
+                            'conversion_clarification_example', 'conversion_arguments_example'):
+                system.pop(example, None)
+            system['vector_reprojection_guidance'] = (
+                'Use reproject_vector to transform vector coordinates. Pass the target EPSG code '
+                'as an integer target_epsg and save to the supplied GeoPackage path. '
+                'Use the named source layer if given. convert_vector preserves the source CRS. '
+                'If the source has no CRS, ask for its definition instead of assuming one. '
+                'Return a plan when the requested source, target CRS and output are supplied.'
+            )
         system['source_reference_checks'] = _input_references(request.message, root)
+        exact_vector_inspection = (
+            inspection_skill == 'inspect_vector' and inspection_skill in available
+            and explicit_inspection_source in system['source_reference_checks']['existing_supplied_paths']
+        )
+        explicit_vector_layer = (
+            'vector_layer_guidance' in system
+            and bool(system['source_reference_checks']['existing_supplied_paths'])
+            and re.search(r'\b[\w-]+\s+layer\s+in\s+[^\s;]+\.gpkg\b', request.message, re.I)
+            and re.search(r'\bdata/output/[^\s;]+\.gpkg\b', request.message, re.I)
+        )
+        if explicit_vector_layer:
+            system['vector_layer_guidance'] += (
+                ' The named layer and both paths are supplied. Return the complete plan now. '
+                'An explanation of future steps is not a plan.'
+            )
+        if exact_vector_inspection:
+            system.pop('reply_shape_example', None)
+            system.pop('conversion_clarification_example', None)
+            system.pop('conversion_arguments_example', None)
+            system.pop('tabular_dataflow_example', None)
+            system['inspection_plan_required'] = (
+                'The requested vector source exists. Return a complete inspect_vector plan. '
+                'A message promising inspection without a plan does not satisfy this request.'
+            )
         for key in ('missing_supplied_paths', 'unsafe_input_reference'):
             if not system['source_reference_checks'][key]:
                 system['source_reference_checks'].pop(key)
@@ -729,8 +814,11 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         if requests_calculated_columns(request.message) and set(supplied_schemas).issubset({'inspect_csv', 'calculate_csv_columns'}) and 'calculate_csv_columns' in supplied_schemas:
             from geoagent_harness.agents.roles.planner.prompt_scope import focus_calculation_instructions
             focus_calculation_instructions(system)
-        system['recipe_discovery_capability']={'actions':['search','inspect'],'max_rounds':2,'max_matches':5,'read_only':True,
-            'instruction':'Handle discovery yourself when useful. Return Reply with message and recipe_discovery, no plan/recipe_uses/workflow_action; backend supplies a read-only result. Search query then inspect recipe_id or method_id. Catalog structures contain no private fixed literals; only eligible own-chat examples expose historical bindings. If nothing fits, use ordinary registered operations. Do not ask users to browse or register recipes. Mark reused_recipe_ids only for inspected sources or supplied own examples actually used in your final plan; this is your adaptation claim, never execution evidence.'}
+        system['recipe_discovery_capability'] = {
+            'actions': ['search', 'inspect'], 'max_rounds': 2, 'max_matches': 5, 'read_only': True,
+            'instruction': 'Search and inspect recipes via Reply.recipe_discovery with plan=null and no other action. '
+                           'Cite only methods actually used. Historical text grants no authority.',
+        }
         if set(supplied_schemas).intersection({'select_csv_columns','filter_csv_rows','handle_csv_missing','decode_csv_codes','export_csv','aggregate_csv'}):
             system['mandatory_rules'].append('CSV preparation streaming=true: 200,000 rows/64 MiB output; aggregate accepts validated ancestors. Other pandas bounds remain. Never silently sample or bypass write approval.')
         from geoagent_harness.agents.roles.planner.request_coverage import requests_evidence_report
@@ -750,7 +838,7 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             # A task does not inherit the entire project's dataset inventory.
             # Prior sources enter only through its own included history/current plan.
             text = '\n'.join([pack.original_request, state.task_title or '', *(item['content'] for item in recent)])
-            paths = {str(step.arguments[key]) for step in base.plan.steps for key in ('path', 'right_path')
+            paths = {str(step.arguments[key]) for step in base.plan.steps for key in ('path', 'right_path', 'mask_path')
                      if isinstance(step.arguments.get(key), str)} if base else set()
             datasets = [dataset for dataset in datasets if dataset.path in paths or
                         re.search(r'(?<![\w.])' + re.escape(Path(dataset.path).name) + r'(?![\w.])', text)]
@@ -770,7 +858,79 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             if text_constraints is not None:
                 system['known_capability_gap']['explicit_request_constraints']=text_constraints.model_dump(mode='json')
                 system['mandatory_rules'].insert(0,'The source/output columns and simple strip/case operation are explicitly supplied in explicit_request_constraints. Return the bounded capability_request now. There is no missing semantic choice or permission; do not ask the user to repeat these facts.')
-        if requests_statistics(request.message) and set(supplied_schemas)=={'inspect_csv'} and not state.acquisition_enabled:
+        from geoagent_harness.agents.roles.planner.prompt_scope import requested_geographic_distance, requested_total_line_length
+        distance_parameters = (requested_geographic_distance(request.message)
+                               if supplied_schemas == ['turf_analysis'] else None)
+        turf_workflow = supplied_schemas == ['turf_analysis'] and distance_parameters is None and not view_intent
+        turf_inputs = set(system['source_reference_checks']['existing_supplied_paths']) if turf_workflow else set()
+        turf_chain_requested = turf_workflow and bool(re.search(
+            r'\b(?:feed|pass|use)\s+.{0,80}\b(?:computed|result|output|intersection|buffer)\b.{0,80}\b(?:into|in|for)\b',
+            request.message, re.I,
+        ))
+        line_source = None
+        line_unit = None
+        line_mask_paths = ()
+        if set(supplied_schemas) == {'measure_vector_geometry'} and requested_total_line_length(request.message):
+            paths = system['source_reference_checks']['existing_supplied_paths']
+            if len(paths) == 1:
+                line_source = paths[0]
+                line_unit = 'km' if re.search(r'\b(?:km|kilomet(?:er|re)s?)\b', request.message, re.I) else None
+                system['prompt_profile'] = 'vector-length-focused-v1'
+                for key in ('conversion_clarification_example', 'conversion_arguments_example',
+                            'tabular_dataflow_example', 'deferred_operation_schema_ids'):
+                    system.pop(key, None)
+                system['mandatory_rules'] = [
+                    'Return a complete one-step JSON plan for measure_vector_geometry. Total road length is measured along lines, not between points. Do not compute or claim results in this reply.',
+                    f'Use exact path {line_source}, metric length, and the named layer if supplied. The runtime requires a projected CRS with metre axes. Omit the layer only if no layer was named.',
+                    'Use length_unit km when kilometres were requested. Do not add a write, report-generation step, or conversion. The saved outcome is the report source.',
+                ]
+        elif set(supplied_schemas) == {'measure_lines_by_region'}:
+            paths = system['source_reference_checks']['existing_supplied_paths']
+            if len(paths) == 3:
+                line_mask_paths = tuple(paths)
+                system['prompt_profile'] = 'line-mask-focused-v1'
+                for key in ('conversion_clarification_example', 'conversion_arguments_example',
+                            'tabular_dataflow_example', 'deferred_operation_schema_ids'):
+                    system.pop(key, None)
+                system['mandatory_rules'] = [
+                    'Return one read-only measure_lines_by_region step. Use path for the line dataset, right_path for the district polygons, and mask_path for hazard polygons.',
+                    'Use the district identifier as region_key. Use the exact supplied paths. Include optional layer fields only when the user explicitly names the layers. Ask if a required value is ambiguous.',
+                    'The recorded outcome provides the rankings and downloadable report. Do not claim results or add a write step.',
+                ]
+        elif {'measure_vector_geometry', 'turf_analysis'}.intersection(supplied_schemas) and re.search(
+            r'\b(?:distance|length|bearing|turf|roads?)\b', request.message, re.I
+        ):
+            system['mandatory_rules'].append(
+                'Use measure_vector_geometry for total planar length of projected line features. It cannot provide per-road totals or point-to-point distance. Use Turf distance for two WGS84 positions when a geographic method fits, and honor an explicit Turf or geodesic request. Ask for missing positions or per-road grouping information; do not silently substitute a total.'
+            )
+        if distance_parameters is not None:
+            system['prompt_profile'] = 'geographic-distance-focused-v1'
+            for key in ('conversion_clarification_example', 'conversion_arguments_example',
+                        'tabular_dataflow_example', 'deferred_operation_schema_ids'):
+                system.pop(key, None)
+            system['mandatory_rules'] = [
+                'Return one read-only turf_analysis step with operation=distance. Do not give a numeric answer before the operation runs.',
+                f'Use these exact JSON parameters: {json.dumps(distance_parameters)}. Omit input_paths, seed and all file operations.',
+            ]
+        elif turf_workflow:
+            system['prompt_profile'] = 'turf-workflow-focused-v1'
+            for key in ('conversion_clarification_example', 'conversion_arguments_example',
+                        'tabular_dataflow_example', 'deferred_operation_schema_ids'):
+                system.pop(key, None)
+            system['mandatory_rules'] = [
+                'Return a complete plan of read-only turf_analysis steps. Do not claim results before execution.',
+                'Each step has arguments.operation and arguments.parameters. Put source paths in arguments.input_paths, beside parameters. A positional argument references the corresponding file using {"$input":0}.',
+                'For example, intersect takes one FeatureCollection: parameters=[{"type":"FeatureCollection","features":[{"$input":0},{"$input":1}]}], with two paths in input_paths.',
+                'For a dependent measurement use parameters=[{"$step":"step_1"}] and depends_on=["step_1"]. Do not repeat the files or invent intermediate paths. Keep the exact source_reference_checks paths.',
+            ]
+        if (set(supplied_schemas)=={'inspect_vector', 'convert_vector'} and base is None
+                and not state.acquisition_enabled and not view_intent
+                and re.search(r'\.gpkg\b', request.message, re.I)
+                and re.search(r'\blayer\b', request.message, re.I)
+                and not requests_evidence_report(request.message)):
+            from geoagent_harness.agents.roles.planner.prompt_scope import focus_geopackage_layer_instructions
+            focus_geopackage_layer_instructions(system)
+        elif requests_statistics(request.message) and set(supplied_schemas)=={'inspect_csv'} and not state.acquisition_enabled:
             from geoagent_harness.agents.roles.planner.prompt_scope import focus_statistics_instructions
             focus_statistics_instructions(system)
         elif (set(supplied_schemas)=={'inspect_csv'} and not state.acquisition_enabled
@@ -882,7 +1042,7 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         # skipped the closed proposal/exchange distinction in the decoder.
         from geoagent_harness.contracts.tabular import ARGUMENTS as table_arguments
         for name in supplied_schemas:
-            if name in table_arguments and name != 'calculate_csv_columns':
+            if (name in table_arguments and name != 'calculate_csv_columns') or name in {'count_points_by_region', 'measure_lines_by_region', 'measure_polygon_coverage', 'measure_vector_geometry'}:
                 schema=system['operation_argument_schemas'][name] if name=='inspect_csv' else compact_schema(models[name].model_json_schema())
                 if is_table_write(name):
                     schema['required']=[key for key in schema.get('required',[]) if key!='target_path']
@@ -926,7 +1086,36 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             payload['requested_step_sequence_scope'] = 'This latest explicit inspection replaces the active workflow, not the transcript/history. Use requested_inspection_source, never an earlier input. Single-file metadata inspection only. Return exactly this inspector for the supplied file; no database validation, report, export or transformation. Nothing has executed.'
             model_request.messages[0].content = json.dumps(payload, separators=(',', ':'))
         explicit_sources=system['source_reference_checks']['existing_supplied_paths']
+        if distance_parameters is not None:
+            step_sequence = ['turf_analysis']
+            decoder_operations['turf_analysis'] = {
+                'type': 'object', 'additionalProperties': False, 'required': ['operation', 'parameters'],
+                'properties': {'operation': {'const': 'distance'}, 'parameters': {'const': distance_parameters}},
+            }
+        elif turf_workflow:
+            decoder_operations['turf_analysis'] = compact_schema(models['turf_analysis'].model_json_schema())
+        if line_source is not None:
+            step_sequence = ['measure_vector_geometry']
+            arguments = decoder_operations['measure_vector_geometry']
+            arguments['properties']['path'] = {'type': 'string', 'const': line_source}
+            arguments['properties']['metric'] = {'type': 'string', 'const': 'length'}
+            if line_unit is not None:
+                arguments['properties']['length_unit'] = {'type': 'string', 'const': line_unit}
+                arguments.setdefault('required', []).append('length_unit')
+        if line_mask_paths:
+            step_sequence = ['measure_lines_by_region']
+            arguments = decoder_operations['measure_lines_by_region']
+            for key in ('path', 'right_path', 'mask_path'):
+                arguments['properties'][key] = {'enum': list(line_mask_paths)}
+            arguments['required'].append('mask_path')
         original_vector_source=explicit_sources[0] if spatial_sequence and len(explicit_sources)==1 else None
+        geopackage_source = None
+        if (system.get('prompt_profile') == 'geopackage-layer-focused-v1'
+                and len(explicit_sources) == 1 and explicit_sources[0].lower().endswith('.gpkg')):
+            geopackage_source = explicit_sources[0]
+            for skill in ('inspect_vector', 'convert_vector'):
+                decoder_operations[skill] = compact_schema(models[skill].model_json_schema())
+                decoder_operations[skill]['properties']['path'] = {'type': 'string', 'const': geopackage_source}
         table_requested=requested_table_operations(request.message,[step.skill for step in base.plan.steps] if base else [])
         if (len(table_requested)==1 and set(supplied_schemas)=={'inspect_csv',*table_requested}
             and re.search(r'\binspect\b',request.message,re.I)
@@ -1012,15 +1201,18 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             model_request.response_schema['$defs']['AnalysisGoal']={'anyOf':branches}
 
             model_request.messages[1].content=json.dumps({'latest_message':pack.original_request,'instruction':'Proposed goals only; preserve the saved workflow. Use recorded inspection metadata in the system context.'},separators=(',',':'))
+        restrict_missing_markers = False
         if statistics_binding:
             from geoagent_harness.agents.roles.planner.decoder_schema import require_statistical_methods
             methods=[name for name in ('describe','pearson','spearman','covariance','linear_regression') if name in requested_statistics]
             covariance='cluster' if re.search(r'\bcluster(?:ed)?(?:[- ]robust)? covariance\b',request.message,re.I) else 'HC3' if re.search(r'\bHC3\b',request.message,re.I) else 'nonrobust' if re.search(r'\bnonrobust\b',request.message,re.I) else None
             model_request.response_schema=require_statistical_methods(model_request.response_schema,methods,covariance=covariance)
             specified_statistics=requested_statistical_arguments(request.message)
+            restrict_missing_markers = bool(specified_statistics.get('regression')) and not re.search(
+                r'\b(?:missing_values|missing markers?|missing codes?|missing tokens?|sentinels?)\b', request.message, re.I)
             if specified_statistics or statistical_source:
                 from geoagent_harness.agents.roles.planner.decoder_schema import require_statistical_arguments
-                model_request.response_schema=require_statistical_arguments(model_request.response_schema,specified_statistics,source=statistical_source)
+                model_request.response_schema=require_statistical_arguments(model_request.response_schema,specified_statistics,source=statistical_source,allow_missing_markers=not restrict_missing_markers)
             model_request.response_schema=prune_definitions(model_request.response_schema)
             payload=json.loads(model_request.messages[0].content)
             payload['requested_statistical_methods']=methods
@@ -1080,6 +1272,12 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             sources = supplied_reuse_sources(successful_methods, discovery_session.observed)
             model_request.response_schema = constrain_reuse_claims(base_decoder_schema, sources)
             payload = json.loads(model_request.messages[0].content)
+            if line_mask_paths and base is None and not any(
+                (request.method_id, request.successful_method_id, recent, helper_note, sources)
+            ):
+                focused_keys = ('prompt_profile', 'mandatory_rules', 'source_reference_checks',
+                                'operation_argument_schemas')
+                payload = {key: payload[key] for key in focused_keys}
             payload['required_json_schema'] = constrain_reuse_claims(base_reply_schema, sources)
             payload['reuse_claim_policy'] = {
                 'eligible_source_ids': sorted(sources),
@@ -1139,8 +1337,15 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     except ValidationError:
                         raise reply_error
                     reply = Reply(message=legacy_plan.summary, plan=legacy_plan)
+                if reply.plan is None and _defers_schema_repair(reply.message):
+                    raise SchemaRepairDeferral('The model returned a schema-repair promise instead of the requested workflow; this is not a request for missing user data.')
                 if reply.plan is None and not reply.recipe_uses and not reply.workflow_action:
                     if complete_description:raise RequestedOperationOmission('This complete descriptive request has a registered table reader, source and explicit fields. Return its typed proposal; no conversion recipe or repeated source input is needed. Runtime validation still applies; nothing executed.')
+                    if line_mask_paths or line_source is not None:
+                        raise RequestedOperationOmission(
+                            'Return the complete read-only line measurement workflow using the supplied files. '
+                            'Follow the requested step sequence and typed arguments. A prose explanation does not create a workflow.'
+                        )
                     paths=system['source_reference_checks']['existing_supplied_paths']
                     repeated=(len(paths)==1 and bool(re.search(r'which (?:input )?file should i (?:inspect|read)',reply.message,re.I))) or any(re.search(r'(?:need|provide|specify).{0,35}path.{0,15}'+re.escape(Path(path).name),reply.message,re.I) for path in paths)
                     if paths and repeated:
@@ -1195,8 +1400,20 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     fresh_recipes={key:value for key,value in catalog(root).items() if key in reusable}
                     compiled, _ = compose(reply.recipe_uses, root, base if reply.recipe_mode=='append' else None, definitions=fresh_recipes)
                     reply.plan = compiled.plan
-                if reply.plan is None and _defers_schema_repair(reply.message):
-                    raise SchemaRepairDeferral('The model returned a schema-repair promise instead of the requested workflow; this is not a request for missing user data.')
+                if reply.plan is None and exact_vector_inspection:
+                    raise RequestedOperationOmission(
+                        'Return the inspect_vector plan for the existing requested source. '
+                        'A description of an inspection is not a workflow.'
+                    )
+                if reply.plan is None and distance_parameters is not None:
+                    raise RequestedOperationOmission('Return a Turf distance operation with the supplied positions and units. A numeric guess is not a recorded calculation.')
+                if reply.plan is None and turf_chain_requested and turf_inputs:
+                    raise RequestedOperationOmission('Return the requested Turf operations with their declared files and upstream result references.')
+                if reply.plan is None and explicit_vector_layer:
+                    raise RequestedOperationOmission(
+                        'Return the requested convert_vector workflow with source_layer and the supplied paths. '
+                        'Narrating future steps does not create a plan.'
+                    )
                 if reply.plan is not None:
                     plan = reply.plan
                     if inspection_generation and any(step.skill!='inspect_csv' for step in plan.steps):
@@ -1204,6 +1421,13 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     validate_inspection_scope(plan, request.message)
                     validate_calculation_coverage(plan, request.message)
                     validate_statistics_coverage(plan, request.message)
+                    if restrict_missing_markers and any(
+                        (step.arguments.get('analysis') or {}).get('missing_values')
+                        for step in plan.steps if step.skill == 'inspect_csv'
+                    ):
+                        raise RequestedOperationOmission(
+                            'Remove invented missing_values fields. Missing-row handling belongs in analysis.statistics.missing_policy.'
+                        )
                     validate_source_option_coverage(plan, request.message)
                     validate_table_coverage(plan, request.message,[step.skill for step in base.plan.steps] if base else [])
                     from geoagent_harness.platform.skill_registry import load_skill_registry
@@ -1216,6 +1440,54 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     if assigned_outputs:
                         reply.message += ' Safe CSV output paths were allocated automatically; review them before authorization.'
                     normalize_plan_input_filenames(plan)
+                    if turf_workflow and all(step.skill == 'turf_analysis' for step in plan.steps):
+                        from geoagent_harness.contracts.graph import turf_step_references
+                        supplied = {path for step in plan.steps
+                                    for path in models['turf_analysis'].model_validate(step.arguments).input_paths}
+                        if turf_inputs and supplied != turf_inputs:
+                            raise RequestedOperationOmission(
+                                'Declare the supplied JSON paths in arguments.input_paths beside parameters. '
+                                'Use a {"$input":0} positional reference for the first file.'
+                            )
+                        if turf_chain_requested and not any(
+                            turf_step_references(step.arguments.get('parameters')) for step in plan.steps
+                        ):
+                            raise RequestedOperationOmission(
+                                'The user requested the computed intermediate. Pass it with '
+                                '{"$step":"step_1"} in parameters and declare depends_on.'
+                            )
+                    if distance_parameters is not None and (
+                        len(plan.steps) != 1 or plan.steps[0].skill != 'turf_analysis'
+                        or plan.steps[0].arguments != {'operation': 'distance', 'parameters': distance_parameters}
+                    ):
+                        raise RequestedOperationOmission('Return one Turf distance operation using exactly the supplied positions and units.')
+                    if line_source is not None and (len(plan.steps) != 1
+                            or plan.steps[0].skill != 'measure_vector_geometry'
+                            or plan.steps[0].arguments.get('path') != line_source
+                            or plan.steps[0].arguments.get('metric') != 'length'
+                            or (line_unit and plan.steps[0].arguments.get('length_unit') != line_unit)):
+                        raise RequestedOperationOmission(
+                            f'Measure total line length of the explicitly supplied input {line_source}'
+                            + (f' with length_unit={line_unit}' if line_unit else '')
+                            + '. Return one complete read-only measurement step.'
+                        )
+                    if line_mask_paths and (
+                        len(plan.steps) != 1 or plan.steps[0].skill != 'measure_lines_by_region'
+                        or {plan.steps[0].arguments.get(key) for key in ('path', 'right_path', 'mask_path')}
+                        != set(line_mask_paths)
+                    ):
+                        raise RequestedOperationOmission(
+                            'Return one line measurement step using each supplied source once. '
+                            'Use path for lines, right_path for regions, and mask_path for the mask.'
+                        )
+                    if geopackage_source is not None:
+                        for step in plan.steps:
+                            if (step.skill in {'inspect_vector', 'convert_vector'}
+                                    and step.arguments.get('path') != geopackage_source):
+                                raise RequestedOperationOmission(
+                                    f'{step.step_id} ({step.skill}) field path must use the explicitly supplied '
+                                    f'input {geopackage_source}. Return the complete corrected workflow.'
+                                )
                     from geoagent_harness.data.tabular.bindings import bind_streaming_preparation
                     streaming_bindings=bind_streaming_preparation(plan,root)
                     if streaming_bindings:reply.message+=' Full-source streaming was selected for qualified preparation steps; review the bound arguments.'

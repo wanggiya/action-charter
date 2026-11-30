@@ -161,7 +161,7 @@ def _source_paths(record):
     from pathlib import PurePosixPath
     paths=[]
     for step in record['steps']:
-        for key in ('path','right_path'):
+        for key in ('path','right_path','mask_path'):
             value=step.get('arguments',{}).get(key)
             if not isinstance(value,str) or len(value)>960 or not value.startswith(('data/input/','data/output/')):
                 continue
@@ -247,7 +247,7 @@ class _Observer:
                 raise ExecutionCancelled('Cancelled before the next operation; completed outputs are retained')
 
     def progress(self, step_id, skill_id, status, outcome=None, validation=None):
-        from geoagent_harness.platform.outcomes import _bounded_outcome
+        from geoagent_harness.platform.outcomes import _bounded_outcome, is_completed_csv_outcome
         with _LOCK:
             record = _read(self.directory, self.identity, project_root=self.project_root)
             if status == 'running' and record['cancel_requested']:
@@ -267,6 +267,18 @@ class _Observer:
                         stored_outcome = {k:v for k,v in outcome.items() if k != 'data_card'} if isinstance(outcome,dict) else outcome
                         bounded = _bounded_outcome(fit_database_receipt(fit_table_preview(stored_outcome)))
                         limit = 48000 if skill_id in {'validate_postgres_import','import_csv_to_postgres','inspect_postgres_table','export_postgres_to_csv'} else 128000 if isinstance(bounded,dict) and isinstance(bounded.get('table_analysis'),dict) else 16000 if isinstance(bounded,dict) and isinstance(bounded.get('discovery'),dict) else 6000
+                        if is_completed_csv_outcome(bounded):
+                            limit = 128_000
+                        if isinstance(bounded, dict) and isinstance(bounded.get('region_lengths'), list):
+                            # The analytical report renders the first exposure map.
+                            # Preserve totals on later steps without duplicating display geometry.
+                            map_already_recorded = any(
+                                isinstance(item.get('outcome'), dict) and item['outcome'].get('exposure_map')
+                                for item in record['steps'] if item is not step
+                            )
+                            if map_already_recorded or len(json.dumps(bounded).encode()) > 220_000:
+                                bounded.pop('exposure_map', None)
+                            limit = 220_000 if 'exposure_map' in bounded else 24_000
                         if isinstance(bounded, dict) and isinstance(bounded.get('spatial_preview'), dict) and bounded['spatial_preview'].get('kind') == 'wgs84_geometry':
                             from geoagent_harness.data.spatial.skills.inspect_vector.preview import fit_recorded_geometry
                             bounded = fit_recorded_geometry(bounded)
@@ -360,12 +372,15 @@ def _worker_impl(root, directory, identity, workflow, fd, review_outcome=False, 
 
 def _worker(root, directory, identity, workflow, fd, review_outcome=False, inspection_binding=None):
     from geoagent_harness.platform.model_gateway.telemetry import scope, phase
-    try:conversation_id=_read(directory,identity, project_root=root).get('conversation_id')
+    try:
+        record=_read(directory,identity, project_root=root)
+        conversation_id=record.get('conversation_id')
     except Exception:conversation_id=None
     if not conversation_id:return _worker_impl(root,directory,identity,workflow,fd,review_outcome,inspection_binding)
     from geoagent_harness.platform.model_gateway.catalog import request_selection
     with scope(root,conversation_id,independent=True) as telemetry,request_selection(root):
         telemetry['record']['workflow_run_id']=identity
+        telemetry['record']['plan_sha256']=record['plan_sha256']
         result=_worker_impl(root,directory,identity,workflow,fd,review_outcome,inspection_binding)
         try:
             final=_read(directory,identity, project_root=root)
@@ -468,13 +483,23 @@ def run_action(request: RunRequest, *, project_root: Path, background=True, insp
     from geoagent_harness.task_actions.workflow import prepare_workflow
     root = _trusted_root(project_root)
     directory = _directory(root)
+    from geoagent_harness.platform.storage.protected_sources import run_has_protected_source
+
+    def visible_run(run_id):
+        record = _read(directory, run_id, project_root=root)
+        if run_has_protected_source(root, record):
+            raise InterfaceApiError('This run references a protected CSV. Open its saved protected group counts instead.')
+        return record
+
     if request.action == 'latest':
         with _LOCK:
             record = _latest_scoped_run(directory, request, project_root=root)
+        if record is not None and run_has_protected_source(root, record):
+            record = None
         return {'record':_with_data_cards(record),'execution_performed':False,'approval_performed':False}
     if request.action == 'execution_assistance':
         with _LOCK:
-            record = _read(directory, request.run_id, project_root=root)
+            record = visible_run(request.run_id)
         if (not request.conversation_id or request.conversation_id != record.get('conversation_id')
                 or request.confirmed_plan_sha256 != record['plan_sha256']):
             raise InterfaceApiError('Execution assistance requires the matching chat and plan')
@@ -504,7 +529,7 @@ def run_action(request: RunRequest, *, project_root: Path, background=True, insp
             _write(directory,latest, project_root=root)
         return response
     if request.action=='assess':
-        with _LOCK:record=_read(directory,request.run_id, project_root=root)
+        with _LOCK:record=visible_run(request.run_id)
         if record.get('agent_coordination'):return record  # Reopening assessment never changes a frozen agent topology or calls another model.
         from geoagent_harness.task_actions.run_assessment import assess_run
         return assess_run(root,request.run_id,retry=request.retry_assessment)
@@ -512,7 +537,7 @@ def run_action(request: RunRequest, *, project_root: Path, background=True, insp
         # Capture scope under the run lock; CSV I/O must not hold up progress,
         # cooperative cancellation or another read of the execution record.
         with _LOCK:
-            record = _read(directory, request.run_id, project_root=root)
+            record = visible_run(request.run_id)
         if request.action == 'table_analysis':
             from geoagent_harness.data.tabular.analytical_service import recorded_analysis
             try:
@@ -537,10 +562,10 @@ def run_action(request: RunRequest, *, project_root: Path, background=True, insp
         if request.action == 'list':
             records = [_read(directory, p.stem, project_root=root) for p in (directory / name for name in _store(directory, project_root=root).names(order='recent',limit=50))]
             # Inventory stays small; full bounded results are fetched by run ID.
-            records = [{**r,'source_paths':_source_paths(r),'result':None,'steps':[{**s,'arguments':{},'outcome':None,'validation_outcome':None} for s in r['steps']]} for r in records]
+            records = [{**r,'source_paths':_source_paths(r),'result':None,'steps':[{**s,'arguments':{},'outcome':None,'validation_outcome':None} for s in r['steps']]} for r in records if not run_has_protected_source(root, r)]
             return {'records': sorted(records, key=lambda r:r['started_at'], reverse=True), 'execution_performed':False}
         if request.action != 'start':
-            record = _read(directory, request.run_id, project_root=root)
+            record = visible_run(request.run_id)
             if request.action=='report':
                 from geoagent_harness.capabilities.recipes.execution.handoff import handoff
                 return {**(record.get('agent_report') or {}),'handoff':handoff(record)}

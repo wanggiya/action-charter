@@ -6,6 +6,65 @@ import typer
 
 
 def register(app):
+    @app.command('protected-group-counts')
+    def protected_group_counts(
+        partition: Annotated[typer.FileText, typer.Argument(help='Operator-selected aggregate JSON file, or - for stdin')],
+        minimum: Annotated[int, typer.Option('--minimum', min=2)] = 11,
+        markdown: Annotated[bool, typer.Option('--markdown')] = False,
+        record_source: Annotated[str | None, typer.Option('--record-source', help='Operator-attested source SHA-256')] = None,
+        project_root: Annotated[Path, typer.Option('--project-root')] = Path('.'),
+    ):
+        from geoagent_harness.data.tabular.suppression import build_group_release, group_release_markdown
+
+        try:
+            limit = 1_000_000
+            text = partition.read(limit + 1)
+            if len(text.encode()) > limit:
+                raise ValueError('Partition exceeds the input limit')
+            value = json.loads(text)
+            if record_source is None:
+                result = build_group_release(value, minimum=minimum)
+            else:
+                from geoagent_harness.task_actions.protected_releases import record_release
+
+                result = record_release(project_root, record_source, value, minimum=minimum)
+        except (ValueError, OSError) as error:
+            typer.echo(f'Error: {error}', err=True)
+            raise typer.Exit(2)
+        typer.echo(group_release_markdown(result) if markdown else json.dumps(result, indent=2, allow_nan=False))
+
+    @app.command('record-protected-csv-counts')
+    def record_protected_csv_counts(
+        path: Annotated[str, typer.Argument(help='CSV path under data/input')],
+        group_by: Annotated[list[str], typer.Option('--group-by', help='Repeat for each grouping field')],
+        project_root: Annotated[Path, typer.Option('--project-root')] = Path('.'),
+        minimum: Annotated[int, typer.Option('--minimum', min=2)] = 11,
+    ):
+        from geoagent_harness.task_actions.protected_releases import record_csv_release
+
+        try:
+            result = record_csv_release(project_root, path, group_by, minimum=minimum)
+        except (ValueError, OSError, RuntimeError) as error:
+            typer.echo(f'Error: {error}', err=True)
+            raise typer.Exit(2)
+        typer.echo(json.dumps(result, indent=2, allow_nan=False))
+
+    @app.command('read-protected-group-counts')
+    def read_protected_group_counts(
+        source_sha256: Annotated[str, typer.Argument()],
+        project_root: Annotated[Path, typer.Option('--project-root')] = Path('.'),
+        markdown: Annotated[bool, typer.Option('--markdown')] = False,
+    ):
+        from geoagent_harness.data.tabular.suppression import group_release_markdown
+        from geoagent_harness.task_actions.protected_releases import read_release
+
+        try:
+            result = read_release(project_root, source_sha256)
+        except (ValueError, OSError) as error:
+            typer.echo(f'Error: {error}', err=True)
+            raise typer.Exit(2)
+        typer.echo(group_release_markdown(result) if markdown else json.dumps(result, indent=2, allow_nan=False))
+
     @app.command('inspect-table')
     def inspect_table(path:Annotated[str,typer.Argument()],project_root:Annotated[Path,typer.Option('--project-root')]=Path('.'),options:Annotated[str,typer.Option('--options',help='Typed AnalysisOptions JSON, including source_options')]='{}',report:Annotated[bool,typer.Option('--report',help='Print the computed readiness report as Markdown instead of JSON')]=False):
         from geoagent_harness.data.tabular.analytical_service import profile_table

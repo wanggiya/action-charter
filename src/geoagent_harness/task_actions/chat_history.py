@@ -50,13 +50,14 @@ def _runs(root,identity):
     if not directory.exists():return []
     if directory.is_symlink() or directory.parent.is_symlink():raise ValueError('Unsafe execution history storage')
     from geoagent_harness.task_actions.workflow_runs import _read
+    from geoagent_harness.platform.storage.protected_sources import run_has_protected_source
     records=[]
     for path in sorted(directory.glob('*.json'),key=lambda p:p.lstat().st_mtime,reverse=True)[:200]:
         if path.is_symlink():continue
         import re
         if not re.fullmatch('[a-f0-9]{32}',path.stem):continue
         record=_read(directory,path.stem, project_root=root)
-        if record.get('conversation_id')==identity:records.append(record)
+        if record.get('conversation_id')==identity and not run_has_protected_source(root, record):records.append(record)
     return records
 
 
@@ -69,11 +70,30 @@ def history_action(request:HistoryRequest,*,project_root):
         stored=_get(db,'conversations',request.conversation_id)
         if stored:archive(db,stored)
     runs=_runs(root,request.conversation_id)
+    from geoagent_harness.platform.storage.protected_sources import protected_analytical_snapshot
     with database(root) as db:
         entries=_entries(db,request.conversation_id)
         if request.action=='list':
-            public=[{k:e[k] for k in ['id','conversation_id','revision','kind','summary','recorded_at']} for e in entries]
-            public += [{'id':'run:'+r['run_id'],'conversation_id':request.conversation_id,'revision':None,'kind':'run','summary':r['status']+' · '+r['plan_sha256'][:12],'recorded_at':r['started_at']} for r in runs]
+            from geoagent_harness.contracts.planning import PlannerResult
+            from geoagent_harness.core.policy.approvals import plan_sha256
+
+            public, digests = [], {}
+            for entry in entries:
+                if protected_analytical_snapshot(root, *(_blob(db, entry[key])
+                            for key in ('analytical_session', 'view') if entry.get(key))):
+                    continue
+                item = {key: entry[key] for key in ('id', 'conversation_id', 'revision', 'kind', 'summary', 'recorded_at')}
+                blob_id = entry.get('planner_result')
+                if blob_id and blob_id not in digests:
+                    try:
+                        digests[blob_id] = plan_sha256(PlannerResult.model_validate(_blob(db, blob_id)).plan)
+                    except ValueError:
+                        digests[blob_id] = None
+                item['plan_sha256'] = digests.get(blob_id)
+                public.append(item)
+            public += [{'id': 'run:' + r['run_id'], 'conversation_id': request.conversation_id,
+                        'revision': None, 'kind': 'run', 'summary': r['status'].replace('_', ' '),
+                        'recorded_at': r['started_at'], 'plan_sha256': r['plan_sha256']} for r in runs]
             return {'entries':sorted(public,key=lambda e:e['recorded_at'],reverse=True),'revision':current['revision'],'finding':'Recorded versions plus linked runs. Earlier overwritten versions may be unavailable. Reads never rerun work.','execution_performed':False,'approval_performed':False}
         if request.entry_id and request.entry_id.startswith('run:'):
             if request.action!='read':raise ValueError('Continue from a workflow version, not an execution attempt')
@@ -83,6 +103,8 @@ def history_action(request:HistoryRequest,*,project_root):
         entry=next((e for e in entries if e['id']==request.entry_id),None)
         if not entry:raise ValueError('Historical item does not belong to this chat')
         plan=_blob(db,entry['planner_result']);analysis=_blob(db,entry['analytical_session']);view=_blob(db,entry['view'])
+        if protected_analytical_snapshot(root, analysis, view):
+            raise ValueError('This saved analysis references a protected CSV. Open its saved protected group counts instead.')
     if request.action=='continue':
         if request.expected_revision is None or request.expected_revision!=current['revision']:raise ValueError('Chat changed; refresh before continuing from history')
         from geoagent_harness.capabilities.workflow import _check
