@@ -1,0 +1,17 @@
+{
+  "summary": "Bounded synthetic workflow",
+  "steps": [
+    {
+      "skill": "convert_vector",
+      "purpose": "Perform the requested bounded operation",
+      "arguments": {
+        "path": "data/input/layers.gpkg",
+        "target_path": "data/output/points.gpkg",
+        "source_layer": "survey"
+      },
+      "requires_approval": true,
+      "validation_required": true,
+      "step_id": "step_1"
+    }
+  ]
+}

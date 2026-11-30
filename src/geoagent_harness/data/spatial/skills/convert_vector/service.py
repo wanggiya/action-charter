@@ -242,3 +242,55 @@ def convert_vector(
             )
         ],
     )
+
+
+def reproject_vector_to_geopackage(
+    *,
+    path: Path,
+    target_path: Path,
+    target_epsg: int,
+    settings: MCPSettings,
+    source_layer: str | None = None,
+    target_layer: str | None = None,
+) -> ConvertVectorResult:
+    """Internal reprojection service. Verify the temporary artifact before publication."""
+    if target_path.suffix.lower() != ".gpkg":
+        raise ConvertVectorError("Vector reprojection requires a GeoPackage output")
+    if type(target_epsg) is not int or not 1 <= target_epsg <= 999999999:
+        raise ConvertVectorError("Specify a numeric EPSG target")
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError
+
+    try:
+        target_crs = CRS.from_epsg(target_epsg)
+    except CRSError as exc:
+        raise ConvertVectorError("Target EPSG code is unavailable") from exc
+    if not (target_crs.is_projected or target_crs.is_geographic):
+        raise ConvertVectorError("Target CRS must be projected or geographic")
+
+    def write_verified(
+        frame: gpd.GeoDataFrame, *, path: Path, driver: str, layer: str,
+    ) -> None:
+        projected = frame.to_crs(target_crs)
+        # GeoPackage preserves double coordinates. Reject invalid transformation
+        # results before the conversion service can publish the temporary file.
+        import numpy as np
+        import shapely
+
+        coordinates = shapely.get_coordinates(projected.geometry.array, include_z=False)
+        if not np.isfinite(coordinates).all():
+            raise ConvertVectorError("Reprojection produced non-finite coordinates")
+        _default_writer(projected, path=path, driver=driver, layer=layer)
+        reopened = gpd.read_file(path, layer=layer, engine="pyogrio")
+        expected_geometry = projected.geometry.to_wkb().reset_index(drop=True)
+        actual_geometry = reopened.geometry.to_wkb().reset_index(drop=True)
+        expected_attributes = projected.drop(columns=projected.geometry.name).reset_index(drop=True)
+        actual_attributes = reopened.drop(columns=reopened.geometry.name).reset_index(drop=True)
+        if (reopened.crs != target_crs or not actual_geometry.equals(expected_geometry)
+                or not actual_attributes.equals(expected_attributes)):
+            raise ConvertVectorError("Reopened GeoPackage differs from the expected reprojection")
+
+    return convert_vector(
+        path=path, target_path=target_path, settings=settings,
+        source_layer=source_layer, target_layer=target_layer, writer=write_verified,
+    )

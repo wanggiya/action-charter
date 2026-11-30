@@ -1,0 +1,44 @@
+schema_version: '1.0'
+id: gis-vector-mixed-001
+workload: E
+title: Inspect a synthetic mixed vector layer
+request: Inspect mixed.geojson. Return feature count and geometry type. No writes.
+inputs:
+- input/mixed.geojson
+data_class: raw
+write_mode: read_only
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: layers.0.feature_count
+    expected: 2
+  - type: text_equals
+    field: layers.0.crs
+    expected: EPSG:4326
+  - type: text_equals
+    field: layers.0.geometry_type
+    expected: Mixed(LineString,Point)
+  - type: value_close
+    field: layers.0.extent.min_x
+    expected: 0
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.min_y
+    expected: 0
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.max_x
+    expected: 2
+    tolerance: 1.0e-08
+  - type: value_close
+    field: layers.0.extent.max_y
+    expected: 3
+    tolerance: 1.0e-08
+  - type: no_file_outputs
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

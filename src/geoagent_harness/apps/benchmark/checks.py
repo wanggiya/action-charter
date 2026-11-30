@@ -35,6 +35,21 @@ def _value(outcomes, field):
     return found[0]
 
 
+def match_scalar_check(check, value):
+    """Compare a typed fact independently of how it was obtained."""
+    if check.type == 'text_equals':
+        if not isinstance(value, str):
+            raise ValueError('Expected text evidence')
+        return value == check.expected
+    if type(value) not in {int, float} or not math.isfinite(value):
+        raise ValueError('Non-numeric evidence')
+    if check.type == 'row_count':
+        return type(value) is int and value == check.expected
+    if check.type == 'value_close':
+        return abs(value - check.expected) <= check.tolerance
+    raise ValueError('Unknown scalar check')
+
+
 def score(expected, run, project_root: Path):
     if not isinstance(expected, DeterministicExpected):
         return ()
@@ -49,11 +64,8 @@ def score(expected, run, project_root: Path):
                 candidates = [o.get('columns',o.get('fields')) for o in selected if isinstance(o.get('columns',o.get('fields')), list)]
                 if len(candidates)!=1:raise ValueError('Missing or ambiguous column evidence')
                 passed = any(set(check.columns) <= {c.get('name') if isinstance(c, dict) else c for c in columns} for columns in candidates)
-            elif check.type in {'value_close', 'row_count'}:
-                value = _value(outcomes, check.field)
-                if type(value) not in {int, float} or not math.isfinite(value):
-                    raise ValueError('Non-numeric evidence')
-                passed = (type(value) is int and value == check.expected) if check.type == 'row_count' else abs(value-check.expected) <= check.tolerance
+            elif check.type in {'value_close', 'row_count', 'text_equals'}:
+                passed = match_scalar_check(check, _value(outcomes, check.field))
             elif check.type == 'file_exists':
                 path = _safe_file(project_root, check.path)
                 # File presence alone is insufficient: require a successful receipt
@@ -63,6 +75,67 @@ def score(expected, run, project_root: Path):
                 if path.stat().st_size <= 256_000_000:
                     with path.open('rb') as stream: digest = hashlib.file_digest(stream, 'sha256').hexdigest()
                 passed = digest is not None and (check.expected_sha256 is None or digest==check.expected_sha256) and any(r.get('path') == check.path and r.get('sha256') == digest for r in receipts)
+            elif check.type == 'raster_grid':
+                path = _safe_file(project_root, check.path)
+                if path.stat().st_size > 8_000_000:
+                    raise ValueError('Raster fixture exceeds checker budget')
+                with path.open('rb') as stream:
+                    digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+                if check.expected_sha256 is not None and digest != check.expected_sha256:
+                    raise ValueError('Raster fixture digest mismatch')
+                import rasterio
+
+                with rasterio.open(path, driver='GTiff') as raster:
+                    passed = (
+                        raster.driver == 'GTiff'
+                        and raster.crs is not None and raster.crs.to_epsg() == check.epsg
+                        and (raster.width, raster.height, raster.count) == (check.width, check.height, check.bands)
+                        and all(abs(actual - expected) <= check.tolerance
+                                for actual, expected in zip(raster.transform[:6], check.transform))
+                    )
+                    if passed and check.cells:
+                        from rasterio.windows import Window
+
+                        for cell in check.cells:
+                            if cell.band > raster.count or cell.row >= raster.height or cell.column >= raster.width:
+                                raise ValueError('Cell selector outside raster')
+                            actual = raster.read(cell.band, window=Window(cell.column, cell.row, 1, 1), masked=True)
+                            if actual.mask.any() or not math.isclose(float(actual[0, 0]), cell.value, rel_tol=0, abs_tol=0):
+                                passed = False
+                                break
+            elif check.type == 'vector_points':
+                path = _safe_file(project_root, check.path)
+                if path.suffix != '.gpkg' or path.stat().st_size > 8_000_000:
+                    raise ValueError('Expected a bounded GeoPackage')
+                if check.expected_sha256 is not None:
+                    with path.open('rb') as stream:
+                        if hashlib.file_digest(stream, 'sha256').hexdigest() != check.expected_sha256:
+                            raise ValueError('Vector fixture digest mismatch')
+                import pyogrio
+                from pyogrio.errors import DataSourceError, DataLayerError
+
+                try:
+                    if pyogrio.read_info(path)['driver'] != 'GPKG' or len(pyogrio.list_layers(path)) != 1:
+                        raise ValueError('Expected exactly one vector layer')
+                    frame = pyogrio.read_dataframe(path, max_features=len(check.points) + 1)
+                except (DataSourceError, DataLayerError) as error:
+                    raise ValueError('Vector artifact could not be reopened') from error
+                points = {point.id: point for point in check.points}
+                passed = (
+                    frame.crs is not None and frame.crs.to_epsg() == check.epsg
+                    and len(frame) == len(points) == len(check.points)
+                    and {'id', 'name'} <= set(frame.columns)
+                    and frame['id'].is_unique
+                )
+                if passed:
+                    for identifier, name, geometry in zip(frame['id'], frame['name'], frame.geometry):
+                        point = points.get(identifier)
+                        if (point is None or not isinstance(name, str) or name != point.name
+                                or geometry is None or geometry.is_empty or geometry.geom_type != 'Point'
+                                or not math.isclose(geometry.x, point.x, rel_tol=0, abs_tol=check.tolerance)
+                                or not math.isclose(geometry.y, point.y, rel_tol=0, abs_tol=check.tolerance)):
+                            passed = False
+                            break
             elif check.type == 'no_file_outputs':
                 directory=project_root/'data/output'
                 if directory.is_symlink():raise ValueError('Unsafe output directory')
@@ -91,7 +164,7 @@ def score(expected, run, project_root: Path):
                 reason = 'verified_table_receipt_missing'
             else:
                 raise ValueError('Unknown check')
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+        except (OSError, ValueError, KeyError, IndexError, TypeError, ImportError):
             status, reason = 'error', 'evidence_unavailable'
         if passed: status, reason = 'passed', 'matches'
         results.append(CheckResult(check_index=index, status=status, reason_code=reason))

@@ -11,7 +11,7 @@ def compare_runs(project_root, left_id, right_id):
     if a is None or b is None:reasons.append('unrecorded_run_context')
     else:
         for key in ('source_sha256','task_ids','python_version','package_versions','model_configuration',
-                    'allow_fixture_writes','disposable_database','include_local_data','review_timeout_seconds'):
+                    'allow_fixture_writes','disposable_database','include_local_data','review_timeout_seconds','separate_review_budget'):
             if a[key]!=b[key]:reasons.append('different_'+key)
         if a['review_timeout_seconds'] is None or b['review_timeout_seconds'] is None:
             reasons.append('unrecorded_review_timeout')

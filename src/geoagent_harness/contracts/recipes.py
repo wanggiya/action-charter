@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     field_validator,
     model_validator,
     model_serializer,
@@ -91,6 +92,76 @@ class InspectVectorRecipeArguments(BaseModel):
 
     path: str = Field(min_length=1)
 
+class TurfAnalysisArguments(BaseModel):
+    """Call a named Turf.js operation with bounded JSON positional arguments."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9]{0,63}$",
+                           description="Exact Turf.js 7.4 operation name, such as distance, buffer, intersect or moranIndex")
+    parameters: list[JsonValue] = Field(
+        max_length=12,
+        description="Positional Turf arguments. Use {'$input': 0} for the first declared JSON file or {'$step': 'step_1'} for an ancestor Turf result.",
+    )
+    input_paths: list[str] = Field(default_factory=list, max_length=4, description="Ordered JSON/GeoJSON inputs under data/input")
+    seed: int | None = Field(default=None, ge=0, le=4294967295, strict=True, description="Required for randomized operations")
+
+
+class MeasureVectorGeometryArguments(BaseModel):
+    """Measure a single layer's planar line length or polygon area."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=960, description="Local GeoPackage or GeoJSON under data/input")
+    metric: Literal["length", "area"]
+    layer: str | None = Field(default=None, min_length=1, max_length=120)
+    length_unit: Literal["m", "km"] = "m"
+
+    @model_validator(mode="after")
+    def check_length_unit(self):
+        if self.metric == "area" and self.length_unit != "m":
+            raise ValueError("Length units apply only to line measurements.")
+        return self
+
+
+class MeasurePolygonCoverageArguments(BaseModel):
+    """Measure polygon coverage by region in a shared equal-area metre CRS."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=960, description="Polygon zone layer under data/input")
+    right_path: str = Field(min_length=1, max_length=960, description="Polygon region layer under data/input")
+    region_key: str = Field(min_length=1, max_length=120, description="Unique polygon identifier field")
+    zone_layer: str | None = Field(default=None, min_length=1, max_length=120)
+    region_layer: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class MeasureLinesByRegionArguments(BaseModel):
+    """Measure line lengths by polygon region in a shared projected metre CRS."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1, max_length=960, description="Line layer input under data/input")
+    right_path: str = Field(min_length=1, max_length=960, description="Polygon region layer input under data/input")
+    region_key: str = Field(min_length=1, max_length=120, description="Unique polygon identifier field")
+    line_layer: str | None = Field(default=None, min_length=1, max_length=120)
+    region_layer: str | None = Field(default=None, min_length=1, max_length=120)
+    mask_path: str | None = Field(default=None, min_length=1, max_length=960, description="Optional polygon mask under data/input. Measures the share of each region's lines inside the union of mask polygons.")
+    mask_layer: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+
+class CountPointsByRegionArguments(BaseModel):
+    """Count point observations by polygon region with an explicit identifier."""
+
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=960, description="Point layer under data/input, GeoPackage or GeoJSON")
+    right_path: str = Field(min_length=1, max_length=960, description="Polygon layer under data/input in the same CRS as the points")
+    region_key: str = Field(min_length=1, max_length=120, description="Unique polygon identifier field")
+    point_layer: str | None = Field(default=None, min_length=1, max_length=120)
+    region_layer: str | None = Field(default=None, min_length=1, max_length=120)
+
+
 class InspectRasterRecipeArguments(BaseModel):
     """Arguments for one read-only raster inspection."""
 
@@ -145,6 +216,11 @@ class ConvertVectorRecipeArguments(BaseModel):
 
     source_layer: str | None = None
     target_layer: str | None = None
+
+
+class ReprojectVectorRecipeArguments(ConvertVectorRecipeArguments):
+    target_path: str = Field(min_length=1, pattern=r"(?i)\.gpkg$")
+    target_epsg: int = Field(strict=True, ge=1, le=999999999)
 
 
 class LoadVectorToPostGISRecipeArguments(BaseModel):

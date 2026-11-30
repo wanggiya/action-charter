@@ -223,6 +223,7 @@ def test_local_endpoint_path_records_reported_usage_and_separates_critic_from_sc
         record=result['results'][0]
         assert record['status']=='passed',record
         assert record['advisory_status']=='unavailable'
+        assert record['advisory_reason_code'] == 'request_failed'
         assert record['metrics']['model_calls']==len(calls)>=1
         assert record['metrics']['prompt_tokens']==17*len(calls) and record['metrics']['completion_tokens']==2*len(calls)
         assert record['metrics']['roles'][0]['role']=='critic'
@@ -253,3 +254,192 @@ def test_columns_check_can_bind_exact_step_in_multistep_workflow(project):
     expected=BenchmarkTask.model_validate(value).expected
     run=run_evidence({'columns':['wrong']});run['steps'].append({'step_id':'step_2','skill_id':'select_csv_columns','status':'completed','outcome':{'columns':['amount']}})
     assert checks.score(expected,run,project)[0].status=='passed'
+
+
+@pytest.mark.parametrize("case,verified", [("correct", 1), ("incorrect", 0), ("missing", 0)])
+def test_deadline_scores_saved_execution_without_completing_review(project, monkeypatch, case, verified):
+    from geoagent_harness.apps.benchmark import runner
+    from geoagent_harness.apps.benchmark.reporting import build_report
+
+    _, baseline = run_suite(project, fixture=True)
+    observation = json.loads(
+        (baseline / "tasks/s-csv-profile-001/observation.json").read_text()
+    )
+    observation["critic_status"] = "incomplete"
+    path, manifest = task(project)
+    manifest["limits"]["wall_clock_s"] = 2
+    if case == "incorrect":
+        manifest["expected"]["checks"][1]["expected"] = 999
+    path.write_text(yaml.safe_dump(manifest))
+
+    spawn = runner.subprocess.Popen
+
+    def start_waiting_worker(args, **kwargs):
+        if args[1:3] != ["-m", "geoagent_harness.apps.benchmark.worker"]:
+            return spawn(args, **kwargs)
+        root = Path(kwargs["cwd"])
+        if case != "missing":
+            (root / "observation.json").write_text(json.dumps(observation))
+        return spawn([args[0], "-c", "import time; time.sleep(60)"], **kwargs)
+
+    monkeypatch.setattr(runner.subprocess, "Popen", start_waiting_worker)
+    summary, directory = run_suite(project, fixture=True)
+    record = summary["results"][0]
+    assert record["status"] == "timeout"
+    assert record["reason_code"] == "task_deadline"
+    if case == "missing":
+        assert record["checks"] == []
+        assert record["observed_outcome"] == "unknown"
+    else:
+        assert record["advisory_status"] == "incomplete"
+        assert record["checks"][1]["status"] == ("passed" if verified else "failed")
+    report = build_report(project, directory.name)
+    assert report["verified_correctness"] == verified
+    assert report["verified_with_completed_review"] == 0
+
+@pytest.mark.parametrize("outcome,status", [
+    ({"crs": "EPSG:4326"}, "passed"),
+    ({"crs": "EPSG:3857"}, "failed"),
+    ({"crs": 4326}, "error"),
+    ({}, "error"),
+])
+def test_raster_crs_requires_exact_recorded_text(project, outcome, status):
+    from geoagent_harness.contracts.benchmark import DeterministicExpected
+
+    expected = DeterministicExpected.model_validate({
+        "kind": "deterministic",
+        "checks": [{"type": "text_equals", "field": "@inspect_raster.crs",
+                    "expected": "EPSG:4326"}],
+    })
+    run = {"steps": [{"step_id": "step_1", "skill_id": "inspect_raster",
+                      "status": "completed", "outcome": outcome}]}
+    assert checks.score(expected, run, project)[0].status == status
+
+
+def test_gis_pilot_reopens_artifacts_and_rejects_wrong_results(tmp_path):
+    import shutil
+
+    if not all(shutil.which(tool) for tool in ("ogrinfo", "ogr2ogr", "gdalinfo")):
+        pytest.skip("GDAL command-line tools are required")
+    rasterio = pytest.importorskip("rasterio")
+    from affine import Affine
+    from geoagent_harness.apps.benchmark.loader import load_suite
+
+    shutil.copytree(ROOT / "benchmarks/gis-pilot", tmp_path / "benchmarks/gis-pilot")
+    result, directory = run_suite(tmp_path, suite="gis-pilot", fixture=True, allow_fixture_writes=True)
+    assert result["counts"]["passed"] == 9, result["results"]
+    assert result["counts"]["unsupported"] == 1
+    empty_task = directory / "tasks/gis-vector-empty-001/observation.json"
+    empty_run = json.loads(empty_task.read_text())["run"]
+    assert empty_run["steps"][0]["outcome"]["layers"][0]["extent"] is None
+    task_id = "gis-raster-reproject-001"
+    task_root = directory / "tasks" / task_id
+    expected = next(item.task.expected for item in load_suite(tmp_path, suite="gis-pilot")
+                    if item.task.id == task_id)
+    run = json.loads((task_root / "observation.json").read_text())["run"]
+    output = task_root / "data/output/grid-3857.tif"
+    with rasterio.open(output, "r+") as raster:
+        raster.crs = "EPSG:4326"
+    assert checks.score(expected, run, task_root)[0].status == "failed"
+    with rasterio.open(output, "r+") as raster:
+        raster.crs = "EPSG:3857"
+        raster.transform = Affine.translation(100, 0) * raster.transform
+    assert checks.score(expected, run, task_root)[0].status == "failed"
+    with rasterio.open(output, "r+") as raster:
+        raster.transform = Affine.translation(-100, 0) * raster.transform
+        pixels = raster.read(1)
+        pixels[0, 0] = 99
+        raster.write(pixels, 1)
+    assert checks.score(expected, run, task_root)[0].status == "failed"
+
+    pyogrio = pytest.importorskip("pyogrio")
+    from shapely.geometry import Point
+
+    task_id = "gis-vector-convert-001"
+    task_root = directory / "tasks" / task_id
+    expected = next(item.task.expected for item in load_suite(tmp_path, suite="gis-pilot")
+                    if item.task.id == task_id)
+    run = json.loads((task_root / "observation.json").read_text())["run"]
+    output = task_root / "data/output/points.gpkg"
+    frame = pyogrio.read_dataframe(output)
+    for changed in (
+        frame.set_geometry([Point(10, 0), Point(1, 1)]),
+        frame.drop(columns=["name"]),
+    ):
+        replacement = output.with_name("changed.gpkg")
+        pyogrio.write_dataframe(changed, replacement, layer="points")
+        replacement.replace(output)
+        assert checks.score(expected, run, task_root)[-1].status == "failed"
+
+    task_id = "gis-geopackage-select-001"
+    task_root = directory / "tasks" / task_id
+    expected = next(item.task.expected for item in load_suite(tmp_path, suite="gis-pilot")
+                    if item.task.id == task_id)
+    run = json.loads((task_root / "observation.json").read_text())["run"]
+    output = task_root / "data/output/points.gpkg"
+    wrong_layer = pyogrio.read_dataframe(task_root / "data/input/layers.gpkg", layer="decoys")
+    replacement = output.with_name("wrong-layer.gpkg")
+    pyogrio.write_dataframe(wrong_layer, replacement, layer="points")
+    replacement.replace(output)
+    assert checks.score(expected, run, task_root)[-1].status == "failed"
+
+    from geoagent_harness.apps.benchmark.loader import BenchmarkLoadError
+
+    (tmp_path / "benchmarks/gis-pilot/gis-shapefile-inspect-001/input/points.shx").unlink()
+    with pytest.raises(BenchmarkLoadError):
+        load_suite(tmp_path, suite="gis-pilot")
+
+
+@pytest.mark.parametrize("late_marker", [False, True])
+def test_gis_pilot_review_window_requires_timely_execution(project, monkeypatch, late_marker):
+    import shutil
+
+    from geoagent_harness.apps.benchmark import runner
+
+    _, baseline = run_suite(project, fixture=True)
+    original = baseline / "tasks/s-csv-profile-001/observation.json"
+    observation = json.loads(original.read_text())
+    pilot = project / "benchmarks/gis-pilot/s-csv-profile-001"
+    shutil.copytree(project / "benchmarks/tasks/s-csv-profile-001", pilot)
+    manifest = yaml.safe_load((pilot / "task.yaml").read_text())
+    manifest["limits"]["wall_clock_s"] = 2
+    (pilot / "task.yaml").write_text(yaml.safe_dump(manifest))
+    spawn = runner.subprocess.Popen
+
+    def start_review_worker(args, **kwargs):
+        if args[1:3] != ["-m", "geoagent_harness.apps.benchmark.worker"]:
+            return spawn(args, **kwargs)
+        root = Path(kwargs["cwd"])
+        job = json.loads((root / "job.json").read_text())
+        assert job["review_timeout_seconds"] == 60
+        observation["critic_status"] = "incomplete"
+        (root / "observation.json").write_text(json.dumps(observation))
+        source = """
+import json
+from pathlib import Path
+import sys
+import time
+job = json.loads(Path('job.json').read_text())
+started = job['execution_deadline'] + 1 if sys.argv[1] == 'late' else time.monotonic()
+Path('review-start.json').write_text(json.dumps({'monotonic': started}))
+time.sleep(2.2)
+record = Path('observation.json')
+saved = json.loads(record.read_text())
+saved['critic_status'] = 'complete'
+record.write_text(json.dumps(saved))
+"""
+        return spawn([args[0], "-c", source, "late" if late_marker else "timely"], **kwargs)
+
+    monkeypatch.setattr(runner.subprocess, "Popen", start_review_worker)
+    summary, _ = run_suite(project, suite="gis-pilot", fixture=True)
+    assert summary["context"]["separate_review_budget"] is True
+    assert summary["context"]["review_timeout_seconds"] == 60
+    record = summary["results"][0]
+    if late_marker:
+        assert record["status"] == "timeout", record
+        assert record["reason_code"] == "task_deadline"
+        assert record["advisory_status"] == "incomplete"
+    else:
+        assert record["status"] == "passed", record
+        assert record["advisory_status"] == "complete"
+        assert record["metrics"]["wall_seconds"] > 2

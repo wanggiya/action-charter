@@ -53,6 +53,12 @@ class RowCountCheck(BenchmarkModel):
     expected: Count
 
 
+class TextCheck(BenchmarkModel):
+    type: Literal['text_equals']
+    field: Annotated[str, Field(min_length=1, max_length=300)]
+    expected: Annotated[str, Field(strict=True, min_length=1, max_length=500)]
+
+
 class FileCheck(BenchmarkModel):
     type: Literal['file_exists']
     path: Annotated[str, Field(min_length=1, max_length=500)]
@@ -67,6 +73,38 @@ class FileCheck(BenchmarkModel):
         return value
 
 
+class RasterCell(BenchmarkModel):
+    band: Annotated[StrictInt, Field(gt=0)]
+    row: Count
+    column: Count
+    value: Number
+
+
+class RasterGridCheck(FileCheck):
+    type: Literal['raster_grid']
+    epsg: Annotated[StrictInt, Field(gt=0)]
+    width: Annotated[StrictInt, Field(gt=0)]
+    height: Annotated[StrictInt, Field(gt=0)]
+    bands: Annotated[StrictInt, Field(gt=0)]
+    transform: tuple[Number, Number, Number, Number, Number, Number]
+    cells: Annotated[tuple[RasterCell, ...], Field(max_length=32)] = ()
+    tolerance: NonnegativeNumber
+
+
+class VectorPoint(BenchmarkModel):
+    id: StrictInt
+    name: Annotated[str, Field(max_length=160)]
+    x: Number
+    y: Number
+
+
+class VectorPointsCheck(FileCheck):
+    type: Literal['vector_points']
+    epsg: Annotated[StrictInt, Field(gt=0)]
+    points: Annotated[tuple[VectorPoint, ...], Field(min_length=1, max_length=32)]
+    tolerance: NonnegativeNumber
+
+
 class TableCheck(BenchmarkModel):
     type: Literal['table_exists']
     schema_name: Annotated[str, Field(pattern=r'^[a-z_][a-z0-9_]{0,62}$')]
@@ -77,7 +115,7 @@ class NoFileOutputsCheck(BenchmarkModel):
     type: Literal['no_file_outputs']
 
 
-Check = Annotated[ColumnsCheck | ValueCheck | RowCountCheck | FileCheck | TableCheck | NoFileOutputsCheck, Field(discriminator='type')]
+Check = Annotated[ColumnsCheck | ValueCheck | RowCountCheck | TextCheck | FileCheck | RasterGridCheck | VectorPointsCheck | TableCheck | NoFileOutputsCheck, Field(discriminator='type')]
 
 
 class DeterministicExpected(BenchmarkModel):
@@ -225,6 +263,7 @@ class BenchmarkRunContext(BenchmarkModel):
     include_local_data: StrictBool
     provider_binding: BenchmarkProviderBinding | None = None
     review_timeout_seconds: Annotated[StrictInt, Field(ge=5, le=180)] | None = None
+    separate_review_budget: StrictBool = False
 
 
 class CheckResult(BenchmarkModel):
@@ -261,7 +300,8 @@ class BenchmarkResult(BenchmarkModel):
     executed_operations: Count | None = None
     reason_code: Identifier
     checks: Annotated[tuple[CheckResult, ...], Field(max_length=64)] = Field(default_factory=tuple)
-    advisory_status: Literal['complete', 'unavailable', 'not_requested', 'deferred', 'unknown'] = 'not_requested'
+    advisory_status: Literal['complete', 'unavailable', 'not_requested', 'deferred', 'unknown', 'incomplete'] = 'not_requested'
+    advisory_reason_code: Identifier | None = None
     metrics: BenchmarkMetrics
     input_manifest_sha256: Digest | None = None
     failure_details: BenchmarkFailureDetails | None = None

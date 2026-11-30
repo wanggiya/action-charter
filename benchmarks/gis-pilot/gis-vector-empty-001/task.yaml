@@ -1,0 +1,25 @@
+schema_version: '1.0'
+id: gis-vector-empty-001
+workload: E
+title: Inspect a synthetic empty vector layer
+request: Inspect empty.geojson. Return feature count and geometry type. No writes.
+inputs:
+- input/empty.geojson
+data_class: raw
+write_mode: read_only
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: layers.0.feature_count
+    expected: 0
+  - type: text_equals
+    field: layers.0.geometry_type
+    expected: Unknown
+  - type: no_file_outputs
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

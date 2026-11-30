@@ -1,0 +1,31 @@
+schema_version: '1.0'
+id: gis-raster-inspect-001
+workload: E
+title: Inspect grid.tif. Return dimensions, bands and CRS. No writes.
+request: Inspect grid.tif. Return dimensions, bands and CRS. No writes.
+inputs:
+- input/grid.tif
+data_class: raw
+write_mode: read_only
+runtime: local
+requires_local_data: false
+expected:
+  kind: deterministic
+  checks:
+  - type: row_count
+    field: width
+    expected: 2
+  - type: row_count
+    field: height
+    expected: 2
+  - type: row_count
+    field: band_count
+    expected: 1
+  - type: text_equals
+    field: crs
+    expected: EPSG:4326
+  - type: no_file_outputs
+limits:
+  wall_clock_s: 120
+  model_calls: 3
+requires_gis: true

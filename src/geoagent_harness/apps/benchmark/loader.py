@@ -81,14 +81,24 @@ class LoadedTask:
         return not self.missing_local_inputs
 
 
-def load_task(project_root: Path, task_id: str) -> LoadedTask:
+def suite_directory(suite: str) -> str:
+    if suite == 'v1':
+        return 'benchmarks/tasks'
+    if suite == 'gis-pilot':
+        return 'benchmarks/gis-pilot'
+    if suite == 'gis-reprojection':
+        return 'benchmarks/gis-reprojection'
+    raise BenchmarkLoadError('Unknown benchmark suite')
+
+
+def load_task(project_root: Path, task_id: str, *, suite: str = 'v1') -> LoadedTask:
     """Read benchmarks/tasks/<id>/task.yaml, bind identity and inspect input presence."""
     try:
         relative_path(task_id)
         if '/' in task_id:
             raise BenchmarkLoadError('Choose one task directory name')
         root = Path(project_root).resolve(strict=True)
-        path = _safe_file(root, f'benchmarks/tasks/{task_id}/task.yaml')
+        path = _safe_file(root, f'{suite_directory(suite)}/{task_id}/task.yaml')
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'rb') as stream:
             meta = os.fstat(stream.fileno())
@@ -116,10 +126,10 @@ def load_task(project_root: Path, task_id: str) -> LoadedTask:
         raise BenchmarkLoadError('Benchmark definition could not be loaded safely') from None
 
 
-def load_suite(project_root: Path) -> tuple[LoadedTask, ...]:
+def load_suite(project_root: Path, *, suite: str = 'v1') -> tuple[LoadedTask, ...]:
     """Load all task directories deterministically; invalid definitions fail the suite."""
     root = Path(project_root).resolve(strict=True)
-    directory = root / 'benchmarks/tasks'
+    directory = root / suite_directory(suite)
     if any(p.is_symlink() for p in (root / 'benchmarks', directory)) or not directory.is_dir():
         raise BenchmarkLoadError('Benchmark tasks directory is missing or unsafe')
     names = []
@@ -135,7 +145,7 @@ def load_suite(project_root: Path) -> tuple[LoadedTask, ...]:
         raise BenchmarkLoadError('Benchmark suite is empty')
     tasks, total = [], 0
     for name in sorted(names):
-        task = load_task(root, name)
+        task = load_task(root, name, suite=suite)
         total += task.definition_bytes
         if total > MAX_SUITE_BYTES:
             raise BenchmarkLoadError('Suite definition bytes exceed budget')

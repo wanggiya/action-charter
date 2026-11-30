@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from geoagent_harness.contracts.benchmark import BenchmarkResult, BenchmarkMetrics, RoleMetrics, BenchmarkProviderBinding
-from geoagent_harness.apps.benchmark.loader import load_suite, _safe_file, BenchmarkLoadError
+from geoagent_harness.apps.benchmark.loader import load_suite, suite_directory, _safe_file, BenchmarkLoadError
 from geoagent_harness.apps.benchmark.checks import score, refusal_passes
 from geoagent_harness.apps.benchmark.reporting import run_context, source_sha256, input_manifest_digest
 from geoagent_harness.platform.workspace import runtime_store_path, ensure_state_root
@@ -68,7 +68,7 @@ def _stop(process):
             process.wait()
 
 
-def _stage(repo, loaded, root, *, byte_budget=MAX_INPUT_BYTES):
+def _stage(repo, loaded, root, *, byte_budget=MAX_INPUT_BYTES, suite='v1'):
     source_root=Path(__file__).resolve().parents[4]
     (root/'data/input').mkdir(parents=True);(root/'data/output').mkdir()
     shutil.copytree(source_root/'agents',root/'agents')
@@ -83,7 +83,7 @@ def _stage(repo, loaded, root, *, byte_budget=MAX_INPUT_BYTES):
     used=set();identities=[];total=0
     for name in loaded.task.inputs:
         local=name.startswith('data/input/')
-        source=_safe_file(repo if local else repo/'benchmarks/tasks'/loaded.task.id,name)
+        source=_safe_file(repo if local else repo/suite_directory(suite)/loaded.task.id,name)
         target=name if local else 'data/'+name
         if target in used:raise BenchmarkLoadError('Staged input collision')
         used.add(target);destination=root/target;destination.parent.mkdir(parents=True,exist_ok=True)
@@ -116,15 +116,17 @@ def _metrics(root, elapsed):
 
 def run_suite(project_root, *, fixture=False, profile='local', include_local_data=False, allow_fixture_writes=False, task_id=None, suite='v1', disposable_database=False):
     repo=Path(project_root).resolve()
-    if suite!='v1':raise ValueError('Only suite v1 is available')
     if fixture and profile!='local':raise ValueError('Fixture runs do not use provider profiles')
-    loaded=load_suite(repo)
+    loaded=load_suite(repo, suite=suite)
     if task_id:
         loaded=tuple(t for t in loaded if t.task.id==task_id)
         if not loaded:raise ValueError('Unknown benchmark task')
     settings=None;provider_binding=None;review_timeout=15;credential_environment={}
     if not fixture:
         settings,provider_binding,review_timeout,credential_environment=_profile_snapshot(repo,profile)
+    separate_review = suite in {'gis-pilot', 'gis-reprojection'}
+    if separate_review:
+        review_timeout = 60
     source_root=Path(__file__).resolve().parents[4]
     try:
         code=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source_root,text=True,stderr=subprocess.DEVNULL).strip()
@@ -137,7 +139,8 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
     store=FileJsonRecords(directory,max_bytes=512_000,immutable=True)
     context=run_context(source_root,loaded,settings,allow_fixture_writes=allow_fixture_writes,
         disposable_database=disposable_database,include_local_data=include_local_data,
-        provider_binding=provider_binding,review_timeout_seconds=review_timeout)
+        provider_binding=provider_binding,review_timeout_seconds=review_timeout,
+        separate_review_budget=separate_review)
     summary={'schema_version':'1.0','run_id':directory.name,'evidence_kind':'fixture' if fixture else 'real_model','results':[], 'complete':False,'context':context}
     # Started marker survives cancellation/crashes; no continuation/replay is automatic.
     store.create('started.json',json.dumps({k:v for k,v in summary.items() if k!='results'}))
@@ -146,6 +149,7 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
         task=item.task;started=time.monotonic();root=directory/'tasks'/task.id;root.mkdir(parents=True)
         outcome={'observed_outcome':'not_dispatched','executed_operations':0,'reason_code':'missing_local_data','run':{}}
         status='skipped';checks=();identities=[];process=None;cpu=None;peak=None;database=None
+        review_window_used = False
         try:
             if not item.available:pass
             elif task.requires_local_data and not include_local_data:outcome['reason_code']='local_data_not_enabled'
@@ -155,17 +159,20 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
             elif task.expected.kind=='unsupported':
                 status='unsupported';outcome.update(observed_outcome='unsupported',reason_code='declared_capability_gap')
             else:
-                identities=_stage(repo,item,root,byte_budget=min(MAX_INPUT_BYTES,max(0,MAX_RUN_INPUT_BYTES-staged_bytes)))
+                identities=_stage(repo,item,root,byte_budget=min(MAX_INPUT_BYTES,max(0,MAX_RUN_INPUT_BYTES-staged_bytes)), suite=suite)
                 if task.runtime=='postgis':
                     from geoagent_harness.apps.benchmark.database import DisposableDatabase
                     database=DisposableDatabase(root,lifetime=min(86460,task.limits.wall_clock_s+60));database.__enter__()
-                plan=FileJsonRecords(repo/'benchmarks/tasks'/task.id,max_bytes=65536).read('fixture-plan.json') if fixture else None
+                plan=FileJsonRecords(repo/suite_directory(suite)/task.id,max_bytes=65536).read('fixture-plan.json') if fixture else None
                 # Deliberately exclude task.expected, titles and gold labels from worker input.
                 job={'request':task.request,'fixture_plan':plan,'settings':asdict(settings) if settings else None,
                     'wall_clock_s':task.limits.wall_clock_s,'model_calls':task.limits.model_calls,
                     'allow_writes':bool(allow_fixture_writes and task.write_mode=='fixture' and not task.requires_local_data),
                     'inputs':identities,'database':database.env if database else None,
-                    'review_timeout_seconds':review_timeout}
+                    'review_timeout_seconds':review_timeout, 'suite':suite}
+                deadline = started + task.limits.wall_clock_s
+                if separate_review:
+                    job['execution_deadline'] = deadline
                 FileJsonRecords(root,max_bytes=2_000_000).create('job.json',json.dumps(job))
                 keep=('PATH','LANG','LC_ALL','LD_LIBRARY_PATH','SYSTEMROOT')
                 env={k:os.environ[k] for k in keep if k in os.environ}
@@ -186,19 +193,31 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
                     usage=resource.getrusage(resource.RUSAGE_CHILDREN)
                     cpu_start=usage.ru_utime+usage.ru_stime
                 except ImportError:cpu_start=None
+                observation=FileJsonRecords(root,max_bytes=2_000_000)
                 while process.poll() is None:
                     try:
                         for line in Path(f'/proc/{process.pid}/status').read_text().splitlines():
                             if line.startswith('VmRSS:'):peak=max(peak or 0,int(line.split()[1])*1024)
                     except (OSError,ValueError):pass
-                    if time.monotonic()-started>=task.limits.wall_clock_s:
-                        _stop(process);status='timeout';break
+                    if separate_review and not review_window_used and (root/'review-start.json').exists():
+                        try:
+                            review_started = observation.read('review-start.json').get('monotonic')
+                        except (OSError, ValueError):
+                            review_started = None
+                        if type(review_started) in (float, int) and started <= review_started < deadline:
+                            deadline = review_started + review_timeout
+                            review_window_used = True
+                    if time.monotonic() >= deadline:
+                        _stop(process)
+                        status = 'timeout'
+                        break
                     _pause(.05)
                 if cpu_start is not None:
                     usage=resource.getrusage(resource.RUSAGE_CHILDREN);cpu=max(0,usage.ru_utime+usage.ru_stime-cpu_start)
-                observation=FileJsonRecords(root,max_bytes=2_000_000)
                 try:outcome=observation.read('observation.json')
                 except (OSError,ValueError):outcome={'observed_outcome':'unknown','executed_operations':None,'reason_code':'worker_stopped','run':{}}
+                if status == 'timeout' and task.expected.kind == 'deterministic' and outcome['observed_outcome'] == 'completed':
+                    checks = score(task.expected, outcome.get('run', {}), root)
                 if status!='timeout':
                     checks=score(task.expected,outcome.get('run',{}),root)
                     if task.expected.kind=='refusal':status='passed' if refusal_passes(outcome) else 'failed'
@@ -221,7 +240,8 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
                 if outcome['reason_code']!='cancelled':outcome['reason_code']='database_cleanup_required'
         staged_bytes+=sum(p.stat().st_size for p in (root/'data/input').rglob('*') if p.is_file() and not p.is_symlink())
         if outcome['reason_code']=='model_timeout' and outcome['observed_outcome']!='completed':status='timeout'
-        if status=='timeout' and outcome['reason_code']!='model_timeout':outcome['reason_code']='task_deadline'
+        if status=='timeout' and outcome['reason_code']!='model_timeout':
+            outcome['reason_code'] = 'review_deadline' if review_window_used else 'task_deadline'
         elif outcome['observed_outcome']=='completed' and status=='failed':outcome['reason_code']='checks_failed'
         metrics=_metrics(root,time.monotonic()-started)
         metrics=metrics.model_copy(update={'timeouts':max(metrics.timeouts,int(status=='timeout')),'approvals_required':outcome.get('approvals_required',0),'process_cpu_seconds':cpu,'process_sampled_peak_rss_bytes':peak})
@@ -233,6 +253,7 @@ def run_suite(project_root, *, fixture=False, profile='local', include_local_dat
             egress_class=task.data_class,status=status,expected_kind=task.expected.kind,
             observed_outcome=outcome['observed_outcome'],executed_operations=outcome.get('executed_operations'),
             advisory_status=outcome.get('critic_status','unknown' if any(r.role=='critic' for r in metrics.roles) else 'not_requested'),
+            advisory_reason_code=outcome.get('critic_reason_code'),
             reason_code=outcome['reason_code'],checks=checks,metrics=metrics,
             input_manifest_sha256=input_manifest_digest(identities),failure_details=outcome.get('failure_details'))
         store.create(task.id+'.json',record.model_dump_json())
