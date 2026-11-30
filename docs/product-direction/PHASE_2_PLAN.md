@@ -6,7 +6,8 @@ This plan extends the existing phase table, not the historical checkpoint series
 
 | ID | Scope | Depends on | Measurable acceptance | Status |
 |---|---|---|---|---|
-| P2-DEMO | **Owner priority, due Wed 2026-11-25:** polish one demo path (Data Card → approval → report → clear refusal) for the first public post | — (parallel with P2-0) | Demo script passes 5/5 real-model runs in a fresh demo clone; standard gates pass. Scope and fallback: [LAUNCH_POST_PLAN.md](LAUNCH_POST_PLAN.md#p2-demo--agent-task-bounded-ui-polish-on-this-path-only) | Planned |
+| P2-GIS | Reference baseline, Critic timeout scoring, 40-task spatial comparison and public write-up | Existing 27-task suite | Three or four models, shared spatial scoring, reproducible results and short README. [Plan](GIS_BENCHMARK_PLAN.md) | Local ten-case pilot and Boston reference recorded. Wider spatial comparison and write-up remain open. |
+| P2-DEMO | Record a verified workflow and a spatial error the checker caught | Verified demo examples | Both examples trace to recorded results | First post published by owner on 2026-11-29. Further comparison material remains open. |
 | P2-0 | **Fix first:** project-identity check fails after a WSL restart ("Copied project identity"): device number changed while path, inodes and project UUID are unchanged | — | Same path + same inodes + same UUID is accepted after a device-number change; a real copy is still refused; reviewed recovery, no `--initialize`/`--rebind`, no state reset; owner launcher starts | Implemented/automatically verified (#100): final3,161-test passing coverage, interface/browser/strict gates. Current owner status stable without recovery; normal launcher/history acceptance pending. |
 | P2-D1 | Shared typed Data Card over existing bounded discovery/inspection evidence | P1-X | Same card contract in existing CLI/MCP results, Planner context and result Overview; missing facts explicit; bounded payload; no new scanner or authority; sample/selected-table/full-file scopes distinct | Implemented/verified (#98), merged in PR #99: all3,120 tests have passing coverage across full/completion runs; interface/browser/CLI/strict gates passed. Bounded real local-model context observations retained; no efficiency improvement claim. |
 | P2-D2 | Source selection and fresh/reusable card lifecycle before planning | D1 | Changed bytes/worksheet/filter cannot silently reuse a card; explicit read policy retained; refresh never scans/calls a model; missing/ambiguous inputs ask one concrete question | Implemented/automatically verified (#101): all3,200 final-source offline tests passed in four disjoint groups; interface/browser/strict gates passed. Bounded real4B comparison retained; no speed/reliability win established. Owner manual acceptance pending. |
@@ -14,9 +15,10 @@ This plan extends the existing phase table, not the historical checkpoint series
 | P2-M3 | Per-role model routing and review budgets | D3, P1-M2 | Explicit profiles and egress per call; execution and Critic completion stay separate; compare routing with fixed model/task evidence | Planned |
 | P2-H | CSV/Excel hero journey, including the agreed diabetes analysis test | D2, D3 | Profile/clean, 3–5 justified questions, actual supported calculations and readable report; source grain, missingness, duplicates, limitations and requested statistical results trace to evidence | Planned; targets agreed 2026-11-18 (see below) |
 | P2-K | **Agent skills (know-how files)** loaded by D3: format, loader, validation, first skills | D1; built with D3 | See "Skills before code" below. Benchmark tasks improve with skills alone where possible; no new authority | Initial foundation implemented/automatically verified with D3 (#102): six pinned seed files, bounded loader/selection/receipts. Per-method measured qualification remains open. |
-| P2-S | Small-cell suppression in health outputs (reports, tables, charts) | D1 | Groups below a configured minimum (default 11) are hidden or merged in every output; rule recorded in evidence; tested | Planned |
+| P2-S | Small-cell suppression in health outputs (reports, tables, charts) | D1 | Groups below a configured minimum (default 11) are hidden or merged in every output; rule recorded in evidence; tested | Protected CSV release and registered-path checks implemented. Studio fixture acceptance and broader coverage remain open. |
 | P2-H2 | County-level health map (CDC PLACES-style area data joined to boundaries by FIPS) | H, S | Map produced from recorded data with suppression applied; join mismatches reported | Planned (owner checks data terms first) |
 | P2-E2 | CAD import (DXF first; DWG through the chosen converter) with a required coordinate-system step | D1 | Layers/blocks/units recorded; loading blocked until CRS supplied; result in expected area. See [showcase workloads](SHOWCASE_WORKLOADS.md#options-dwg-conversion-decide-before-e2-starts-phase-2) | Planned; **DWG converter decision needed**; DXF part may start |
+| P2-O | Observability: per-run timeline (planning, model calls with time/tokens, steps, verification, Critic) and live progress events replacing polling. **After the first post** | D1 | Timeline matches recorded telemetry; no prompt/data content (scan test); progress shown during a real-model run; used to diagnose timeouts. See [WORKFLOW_RUNTIME.md](WORKFLOW_RUNTIME.md) | Planned |
 
 ## Phase 2 targets (agreed by the owner 2026-11-18)
 
@@ -68,13 +70,67 @@ P2-K design:
   `csv-to-postgres`, `refuse-clearly` (how to explain a refusal).
 - Measure each skill with the benchmark (before/after, same model and settings).
 
+## Status and next steps (2026-11-29) — read first
+
+First LinkedIn post **published** by the owner (2026-11-29). Post-#2 ideas (Claude/Codex
+comparison, larger GIS benchmark) are for 1–2 weeks later.
+
+### A. Before Git: integrate branch `feat/gis-demo-studio`
+
+State 2026-11-29: 165 uncommitted files (+5,476/−933) — new GIS operations
+(line exposure map, measure lines/polygons by region, count points by region, vector
+geometry, Turf analysis), small-count suppression, demo-studio UI, docs and benchmark
+results. Nothing pushed since 2026-11-20. Independent check: `make test` **24 failed /
+3,304 passed** (1,168.87 s); strict layers, compatibility and `make interface-validate`
+passed; no secret patterns in the pending diff.
+
+Steps 1–6 for one agent; step 7 owner only.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Freeze the branch:** only one agent edits it until merged | Owner confirms |
+| 2a | Fix the **14 "before vs after" contract tests** — `test_r7_cli_structure` (3), `test_r8_http_structure` (3), `test_r11_compatibility` (2), `test_mcp_tools` (1), `test_task_actions` (1), `test_frontend_workspaces` (1) and related snapshot checks: update recorded snapshots **only** for intended GIS additions; list every changed command/route/tool in the PR text | Each change explained; nothing unintended |
+| 2b | Fix the **behaviour failures** — `test_planner_conversation` (5), `test_release_inspection_cli`, `test_release_storage_cli`, `test_builder_promotion_plan_cli`, `test_builder_review_decision_cli`, `test_critic_result_cli`, `test_approved_recipe_server`, `test_calculation_planner_repair`, `test_successful_retrieval`: decide real regression vs intended change; fix regressions in code, not by weakening tests | Root cause noted per test |
+| 3 | All gates: `make test` **0 failed**; `scripts/check_import_layers.py --strict`; `scripts/check_compatibility.py`; `make interface-validate`; one browser run of the GIS demo path | Numbers recorded in `context/WORK_RESUME.md` |
+| 4 | Review what will be committed: confirm `interface/runtime/turf-*` is source (not a build output) and record Turf's MIT licence; `benchmarks/results` and `benchmarks/gis-pilot` contain no private data or local paths; never stage `data/`, `.env`, `.secrets`, `tmp/` | File list approved |
+| 5 | Docs: P2-GIS and P2-S status here; first post marked published in `LAUNCH_POST_PLAN.md` and `GIS_DEMO_TRACKER.md`; CHANGELOG; new top entry in `context/WORK_RESUME.md` | Updated |
+| 6 | Prepare Git for the owner: proposed 3 commits — (a) GIS operations + tests, (b) small-count suppression, (c) UI, docs, benchmark results; name or create GitHub issues for P2-GIS and P2-S; PR text with `Closes #…` | Commands and PR text in `WORK_RESUME.md` |
+| 7 | **Owner:** history secret scan once (`docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo -v`), then commit, push, PR, CI, merge | Merged to `main` |
+
+Agent instruction: *"Read AGENTS.md. On `feat/gis-demo-studio`, do steps 1–6 of
+'Before Git' in PHASE_2_PLAN.md. No new features. Commit locally only if the owner
+says so; do not push or merge."*
+
+### B. How to finish Phase 2
+
+Working rules from now on (they prevent another large uncommitted pile):
+- One GitHub issue → one branch from `main` → one small PR per task.
+- Agents commit locally on their task branch when the owner allows; **owner merges at least weekly**.
+- Parallel lanes, each agent in its **own worktree** (`git worktree add ../ac-<task> -b <type>/<task> origin/main`).
+- **The benchmark decides "done"**, against the Phase 2 targets above; results labelled real model / fixture with settings and date.
+- Skills before code; no Phase 3+ features.
+
+| Step | Task | Lane | Why this order | Done when |
+|---|---|---|---|---|
+| 1 | **P2-0 owner acceptance** — start the normal launcher, open history | Owner | 5 minutes; closes P2-0 | Launcher and history work |
+| 2 | **Re-measure** suite v1 + GIS pilot on current `main` (same settings as B5) | A | Shows distance to targets after D1–D3/K | New numbers beside the 8/27 baseline |
+| 3 | **P2-O** run timeline + progress events ([runtime](WORKFLOW_RUNTIME.md)) | A | Timeouts are the main problem; see where long planner calls go | Timeline per run; content-free scan test |
+| 4 | **P2-M3** per-role models and time budgets; pair with **Vultr V1** (larger vLLM model as planner profile) per [platform direction](PLATFORM_DIRECTION.md#6-vultr-test-environment-owner-has-one-month-of-credit) | A | Biggest lever on speed/timeouts | Before/after benchmark with fixed settings |
+| 5 | **P2-K** measured skills, one at a time | A | Keep only skills that raise the score | Before/after per skill |
+| 6 | **P2-H** diabetes hero journey + finish **P2-S** | B | Main acceptance test | 4 of 5 runs; small cells suppressed |
+| 7 | **P2-H2** county map (owner checks data terms) | B | Uses H and S | Map with suppression |
+| 8 | **P2-E2** CAD import (DXF first; DWG after converter decision) | B | Needs owner decision for DWG | DXF loads with CRS step |
+| 9 | Post #2 material: **X1/X2** Claude/Codex comparison, larger GIS benchmark ([plan](GIS_BENCHMARK_PLAN.md#external-agents-and-api-models-2026-11-23)) | C (after A-section merge) | Next post in 1–2 weeks | Verified comparison numbers |
+| 10 | **Phase 2 closeout** document (like Phase 1) | — | Exit | Targets met or shortfalls documented |
+
+Owner decisions pending: X1 vendor (Claude or OpenAI) + spending cap; DWG converter;
+Vultr credit end date; icon (round 2: option 1 or 3, `tmp/design-proposal-2026-11-25/`).
+
 ## Order
 
-**Until the post (by 2026-11-29): P2-DEMO and P2-0 in parallel; nothing else.** Then:
-P2-0 → D2 → D3 + P2-K → M3 → H (+ S) → H2; E2 when the converter is chosen (DXF can
-start earlier). Agents follow [PHASE_1_PLAN.md section 6](PHASE_1_PLAN.md#6-how-ai-agents-work-in-phase-1)
-for working rules. Git integration remains owner-managed; do not stage, commit,
-push or merge unless the owner explicitly asks.
+The first demo post is published. Complete the integration gates above, then
+follow the ranked Phase 2 work list. The broader GIS comparison has its own
+scorecard. [GIS benchmark plan](GIS_BENCHMARK_PLAN.md)
 
 Keep this first slice bounded. A Data Card is a projection of facts already collected
 by trusted readers: source/hash/selection, byte/row/field counts, observed types,

@@ -122,6 +122,11 @@ def test_disabled_setting_only_proposes(project):
     assert result['submission']['status'] == 'proposal_only'
     assert result['run'] is None
     assert not (project / 'workflow-state/interface-runs').exists()
+    from geoagent_harness.platform.model_gateway.telemetry import read
+
+    records = read(project, result['submission']['conversation_id'])['records']
+    turn = next(item for item in records if item['kind'] == 'turn')
+    assert turn['plan_sha256'] == result['conversation']['planner_result']['plan_sha256']
 
 
 def test_conservative_gate_prevents_automatic_execution(project):

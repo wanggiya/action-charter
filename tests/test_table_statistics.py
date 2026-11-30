@@ -277,7 +277,7 @@ def test_repeated_statistics_omission_is_not_filled_in_or_executed(project):
     reply={'message':'I will fit the regression.','plan':{'summary':'Only metadata','steps':[{'step_id':'step_1','skill':'inspect_csv','purpose':'Inspect','arguments':{'path':'data/input/measures.csv'}}]}}
     client=Client(reply,reply)
     with pytest.raises(PlannerAgentError) as error:
-        conversation_turn(TurnRequest(action='turn',conversation_id='f'*32,message='Fit linear regression of y on x in measures.csv with cluster covariance grouped by patient. No writes.'),project_root=project,model_client=client)
+        conversation_turn(TurnRequest(action='turn',conversation_id='f'*32,message='Fit linear regression in measures.csv. Use y as the outcome and x as the predictor. Use cluster-robust standard errors with patient as the cluster column. No writes.'),project_root=project,model_client=client)
     assert error.value.reason=='request_coverage_incomplete' and len(client.requests)==2
     definitions=client.requests[0].response_schema['$defs']
     spec=definitions['operation_inspect_csv_StatisticsSpec']
@@ -286,6 +286,9 @@ def test_repeated_statistics_omission_is_not_filled_in_or_executed(project):
     assert 'columns' not in spec['properties']
     assert regression['properties']['covariance']['const']=='cluster'
     assert 'cluster_column' in regression['required']
+    assert regression['properties']['cluster_column']['const']=='patient'
+    assert regression['properties']['outcome']['const']=='y'
+    assert regression['properties']['predictors']['const']==['x']
     assert not (project/'workflow-state/interface-runs').exists()
     saved=conversation_turn(TurnRequest(action='read',conversation_id='f'*32),project_root=project)
     assert saved['planner_result'] is None and not saved['execution_performed']

@@ -1,3 +1,46 @@
+# Phase 2 integration
+
+- Restore isolated analytical worker compatibility by enforcing protected CSV
+  checks at the host read boundary.
+- Add protected group releases for verified CSV inputs in the operator CLI,
+  Studio Data, and Planner replies. Known historical results and reader
+  paths check source registration.
+- Keep Critic review status and elapsed time distinct in Studio.
+
+# Pinned Turf.js spatial operations
+
+- Pass a computed Turf result to a downstream step in the same run. Check
+  ancestor dependencies and report an actionable finding for empty inputs.
+
+- Add the governed read-only Turf.js 7.4.0 adapter with structured arguments,
+  recorded results, JSON download and a complete top-level export catalog.
+- Require a computed Turf distance for two explicitly supplied WGS84
+  positions with a requested unit.
+
+# Vector measurement and regional analysis
+
+- Measure standalone line length or polygon area in a suitable projected CRS.
+  Analytical reports show units, feature totals and per-feature range.
+
+- Measure polygon coverage in a shared equal-area CRS. Union overlapping zones
+  and report each region's covered area and percentage in the analytical report.
+
+- Register read-only point-in-polygon counts in the workflow catalog and graph.
+  Record zero-count regions and reconcile outside, boundary, ambiguous and
+  invalid observations in the analytical report.
+- Measure LineString and MultiLineString lengths in a shared projected metre
+  CRS. Report district lengths and reconcile outside, boundary and overlap lengths.
+
+# Governed vector reprojection (2026-11-23)
+
+- Register `reproject_vector` for a new GeoPackage with an explicit integer target
+  EPSG. Planner and graph reuse the existing reviewed write workflow. Changing the
+  EPSG invalidates earlier approval.
+- Verify reopened coordinates, CRS and attribute values. Keep CRS-preserving
+  `convert_vector` and historical benchmark task definitions intact.
+- Show the numeric target CRS and recorded vector checks in the interface. A
+  source without a CRS stops before writing and gives a specific finding.
+
 # Container packaging fix (2026-11-22, PR #103)
 
 - Copy the required reviewed `agent-skills` assets before package installation in

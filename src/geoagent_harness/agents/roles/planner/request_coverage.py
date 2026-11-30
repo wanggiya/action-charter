@@ -169,7 +169,12 @@ def validate_statistics_coverage(plan,message):
         raise RequestedOperationOmission('Requested coefficients/P-values require an explicit supported correlation or regression specification, not a text promise. Ask only for genuinely missing variables/design.')
     if required-supplied:raise RequestedOperationOmission('Requested statistical methods are missing: '+', '.join(sorted(required-supplied))+'. Include inspect_csv.analysis.statistics with actual typed arguments; a summary promising statistics is insufficient.')
     selected=requested_statistical_arguments(message)
-    if selected and not any(all(((s.arguments.get('analysis') or {}).get('statistics') or {}).get(k,[] if k=='by' else None)==v for k,v in selected.items()) for s in plan.steps if s.skill=='inspect_csv'):
+    def matches(actual, expected):
+        return isinstance(actual, dict) and all(matches(actual.get(key) or {}, value) if isinstance(value, dict)
+                   else actual.get(key, [] if key == 'by' else None) == value
+                   for key, value in expected.items())
+    if selected and not any(matches((step.arguments.get('analysis') or {}).get('statistics') or {}, selected)
+                            for step in plan.steps if step.skill == 'inspect_csv'):
         raise RequestedOperationOmission('The explicit statistical fields/options were omitted or changed. Use exactly the supplied '+', '.join(selected)+'; do not add historical measurements or grouping. Correct the typed arguments, not just the summary.')
 
 
@@ -182,7 +187,14 @@ def requested_statistical_arguments(message):
         try:value,_=json.JSONDecoder().raw_decode(message[match.start(1):])
         except ValueError:return {}
         spec=StatisticsSpec.model_validate(value).model_dump(mode='json',exclude_unset=True)
-        return {k:v for k,v in spec.items() if k in {'columns','by','methods','missing_policy','ddof','percentiles','question'}}
+        return {k:v for k,v in spec.items() if k in {'columns','by','methods','missing_policy','ddof','percentiles','question','regression'}}
+    if 'linear_regression' in statistical_request_requirements(message)[0]:
+        outcome = re.search(r'\buse ([a-zA-Z_]\w*) as the outcome\b', message, re.I)
+        predictor = re.search(r'\band ([a-zA-Z_]\w*) as the predictor\b', message, re.I)
+        cluster = re.search(r'\bwith ([a-zA-Z_]\w*) as the cluster column\b', message, re.I)
+        if outcome and predictor and cluster and re.search(r'\bcluster[- ]robust\b', message, re.I):
+            return {'regression': {'outcome': outcome[1], 'predictors': [predictor[1]],
+                                   'covariance': 'cluster', 'cluster_column': cluster[1]}}
     match=re.search(r'\b(?:compute|calculate) descriptive statistics for ([a-zA-Z_]\w*(?:\s*,\s*[a-zA-Z_]\w*)*)(?: grouped by ([a-zA-Z_]\w*))?\s+(?:in|from)\s+[^\s]+\.(?:csv|tsv|xlsx|json|jsonl|ndjson)\b',message,re.I)
     if not match:return {}
     return {'columns':[c.strip() for c in match[1].split(',')],'by':[match[2]] if match[2] else []}

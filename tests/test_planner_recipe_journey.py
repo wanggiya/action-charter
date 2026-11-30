@@ -57,6 +57,7 @@ def test_critic_summary_is_cached_and_never_reexecutes(project):
         'operations':['select_csv_columns','handle_csv_missing'],'limitations':['Requires explicit column names and replacement values.']}))
     result=assess_run(project,record['run_id'],model_client=model)
     assert result['critic_review']['status']=='complete'
+    assert record['finished_at'] <= result['critic_review']['started_at'] <= result['critic_review']['finished_at']
     assert result['critic_review']['assessment']['deterministic_status']=='completed'
     assert result['status']=='completed'
     assert assess_run(project,record['run_id'],model_client=model)==result
@@ -332,6 +333,7 @@ def test_review_diagnostics_are_critic_and_preserve_durable_execution(project,fa
         reviewed=assess_run(project,record['run_id'],model_client=model)
     assert reviewed['status']=='completed' and reviewed['steps']==record['steps']
     assert reviewed['critic_review']['status']=='unavailable'
+    assert record['finished_at'] <= reviewed['critic_review']['started_at'] <= reviewed['critic_review']['finished_at']
     assert reviewed['critic_review']['timeout_seconds']==30
     if failure=='timeout':assert reviewed['critic_review']['error_code']=='model_timeout'
     assert assess_run(project,record['run_id'],model_client=model)==reviewed and len(calls)==1
@@ -372,6 +374,7 @@ def test_worker_keeps_execution_status_separate_from_review_timeout(project,monk
     diagnostics=read(project,'e'*32)['records']
     turn=next(r for r in diagnostics if r['kind']=='turn')
     assert turn['workflow_status']==final['status'] and turn['outcome_review']['error_code']=='model_timeout'
+    assert turn['plan_sha256'] == record['plan_sha256']
     assert set(turn['outcome_review'])=={'status','error_code','timeout_seconds'}
     call=next(r for r in diagnostics if r['kind']=='call')
     assert (call['role'],call['phase'])==('critic','outcome_review')

@@ -17,6 +17,7 @@ SAMPLE = INPUT_ROOT / "sample_points.geojson"
 @pytest.fixture
 def settings(tmp_path: Path) -> MCPSettings:
     return MCPSettings(
+        project_root=tmp_path,
         input_root=INPUT_ROOT,
         output_root=tmp_path / "output",
         enable_write_tools=False,

@@ -1,5 +1,29 @@
 """Bounded recorded-run facts for advisory assessment and method indexing."""
 import hashlib, json
+import re
+
+
+def _spatial_facts(skill, outcome, validation):
+    """Project bounded scalars from recorded spatial operations."""
+    fields = {
+        'inspect_raster': ('width', 'height', 'band_count', 'crs'),
+        'convert_raster': ('target_width', 'target_height', 'target_band_count', 'target_crs'),
+        'convert_vector': ('source_feature_count', 'target_feature_count',
+                           'target_invalid_geometry_count', 'target_null_geometry_count'),
+    }
+    if skill == 'reproject_vector':
+        return _spatial_facts('convert_vector', outcome, validation)
+    source = validation if skill == 'convert_vector' else outcome
+    if not isinstance(source, dict):
+        return {}
+    facts = {}
+    for key in fields.get(skill, ()):
+        value = source.get(key)
+        if type(value) is int and 0 <= value < 2**63:
+            facts[key] = value
+        elif key.endswith('crs') and isinstance(value, str) and re.fullmatch(r'EPSG:[1-9][0-9]{0,8}', value):
+            facts[key] = value
+    return facts
 
 
 def evidence(record):
@@ -14,6 +38,8 @@ def evidence(record):
         if isinstance(outcome,dict) and outcome.get('readiness_assessment'):
             from geoagent_harness.data.tabular.readiness import compact_assessment
             metadata['readiness']=compact_assessment(outcome['readiness_assessment'])
+        if step['status'] in {'completed', 'validated_success'}:
+            metadata.update(_spatial_facts(step['skill_id'], outcome, validation))
         steps.append({'step_id':step['step_id'],'skill':step['skill_id'],'status':step['status'],
                       'validation_passed':validation.get('passed') if isinstance(validation,dict) else None,'metadata':metadata})
     value={'evidence_kind':'recorded_run_observations','run_id':record['run_id'],'plan_sha256':record['plan_sha256'],

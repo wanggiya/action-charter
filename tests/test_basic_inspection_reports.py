@@ -75,6 +75,8 @@ def test_legacy_report_is_pure_and_explicit_about_absent_checks(source, monkeypa
     text = report['analytical_markdown']
     assert 'Recorded inspection quality' in text and 'Missing %' in text
     assert 'Once-only values' in text and 'Not calculated' in text
+    assert 'Suggested statistical fields' in text
+    assert 'Inferential P-values were not calculated' in text
     assert 'No basic numerical summaries recorded' in text
     assert 'zero-duplicate result' in text and 'No source was reread' in text
     assert report == handoff(record(result)) and result == original
@@ -164,3 +166,17 @@ def test_registered_mcp_report_reads_the_same_durable_quality_without_source(sou
     assert value['handoff'] == handoff(saved)
     assert 'Whole-row duplicates' in value['handoff']['analytical_markdown']
     assert not value['handoff']['execution_performed']
+
+
+def test_completed_csv_keeps_wide_report_evidence():
+    from geoagent_harness.platform.outcomes import _bounded_outcome
+
+    outcome = {
+        'discovery': {'schema_version': 'csv-discovery-v1', 'phase': 'completed'},
+        'basic_profile': {'fields': [[f'field_{i}', 'categorical'] for i in range(1000)]},
+    }
+    assert len(json.dumps(outcome)) > 16_384
+    assert _bounded_outcome(outcome) == outcome
+    omitted = _bounded_outcome({**outcome, 'extra': 'x' * 128_000})
+    assert omitted['projection_truncated']
+    assert 'Result details unavailable' in handoff(record(omitted))['analytical_markdown']

@@ -276,6 +276,9 @@ def submission_action(request: SubmissionRequest, *, project_root: Path, model_c
         response=_submission_action(request,project_root=project_root,model_client=model_client,background=background)
         state['record']['workflow_run_id']=(response.get('submission') or {}).get('run_id')
         state['record']['submission_status']=(response.get('submission') or {}).get('status')
+        conversation = response.get('conversation') or {}
+        if conversation.get('proposal_changed') and conversation.get('planner_result'):
+            state['record']['plan_sha256'] = conversation['planner_result']['plan_sha256']
         return response
 
 

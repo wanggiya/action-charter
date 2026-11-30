@@ -1,7 +1,17 @@
 # Current implementation status
 
-Updated: 2026-11-20. [Immediate handoff](WORK_RESUME.md),
+Updated: 2026-11-29. [Immediate handoff](WORK_RESUME.md),
 [active roadmap](PRODUCT_ROADMAP.md), [Phase 0 closeout](../docs/P0_CLOSEOUT.md).
+
+Phase 2 remains active. The owner published the first GIS post on 2026-11-29.
+The branch has a verified Boston overlay reference and local GIS pilot, plus
+a synthetic GeoPackage journey through the actual API and browser. The
+protected group release is available through CLI, Studio Data and direct
+Planner references. Its current scope is registered CSV paths and known
+history bindings. Broader release policy and manual disclosure acceptance
+remain open. All 3,327 offline cases passed across disjoint runs during
+branch integration. The owner history scan and merge are pending.
+[Phase 2 plan](../docs/product-direction/PHASE_2_PLAN.md)
 
 ## Phase and closeout
 
@@ -125,6 +135,18 @@ Workspace state remains outside source after explicit offline adoption; source
 relocation/container mapping beyond local stable identity is future provisioning.
 
 ## Data, reports and interface
+
+The read-only Turf.js adapter routes all 175 top-level functions in the pinned
+7.4.0 module. Callback APIs use bounded data adapters. Representative tests
+cover measurement, predicates, overlay, grid generation and spatial statistics.
+Function-by-function and public-data workflow qualification remain open.
+[Runtime setup and limits](../docs/product-direction/TURF_COVERAGE.md#governed-turf-runtime).
+
+GIS workflows now include a distinct `reproject_vector` operation for a new
+GeoPackage and an explicit numeric target EPSG. Approved arguments bind that
+code. The verifier reopens the artifact and checks the transformed coordinates,
+CRS and attributes. [GIS workflow and acceptance](../docs/product-direction/GIS_SUITE_DESIGN.md#demo-rehearsal-and-vector-reprojection).
+
 
 [Data Card foundation](../docs/DATA_CARDS.md), P2-D1 #98, reuses existing bounded
 readers. One typed projection supplies source/digest/selection, population scope,

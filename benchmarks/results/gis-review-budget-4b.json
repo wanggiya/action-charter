@@ -1,0 +1,56 @@
+{
+  "task": "gis-raster-reproject-001",
+  "model": "qwen3:4b-instruct",
+  "model_digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+  "artifact_sha256": "1539605574c7fd7d0b8519163d5c4d9e12252f5ebdd328b5aadfd8023a6f594b",
+  "execution": "fixture_verified",
+  "review": "real_local_model",
+  "fixture_checks": [
+    {
+      "check_index": 0,
+      "status": "passed",
+      "reason_code": "matches"
+    }
+  ],
+  "source_sha256": "dc960991dd899149d7652b0f82bd465d11ae6eb3e12c2ac960837351c226f7b3",
+  "settings": {
+    "reasoning_effort": "none",
+    "max_tokens": 1024,
+    "response_format": "json_schema"
+  },
+  "attempts": [
+    {
+      "budget_seconds": 15,
+      "elapsed_seconds": 15.093,
+      "status": "unavailable",
+      "reason_code": "model_timeout",
+      "evidence_sha256": "c613850824566c815e83412b5327a2006a9edb1e6d09c7314fa52ca046b54a92",
+      "request_sha256": "87458f149ba559c64aaccc06c25e47cad8941ae6b12f05dcf6667206dd234e68"
+    },
+    {
+      "budget_seconds": 60,
+      "elapsed_seconds": 24.682,
+      "status": "complete",
+      "reason_code": null,
+      "evidence_sha256": "c613850824566c815e83412b5327a2006a9edb1e6d09c7314fa52ca046b54a92",
+      "request_sha256": "87458f149ba559c64aaccc06c25e47cad8941ae6b12f05dcf6667206dd234e68",
+      "input_tokens": 1069,
+      "output_tokens": 381
+    }
+  ],
+  "limitations": [
+    "Fixed order and uncontrolled warmup. One pair does not qualify a default.",
+    "Assessment text is from synthetic evidence and requires review before publication."
+  ],
+  "assessment_check": {
+    "correct_target_crs": "EPSG:3857",
+    "correct_dimensions": [
+      2,
+      2
+    ],
+    "correct_band_count": 1,
+    "correct_validation_flag": true,
+    "claimed_pixel_verification": false,
+    "caveat": "Critic asserted no independent checks or approvals were recorded. Its projection did not include the benchmark checker or approval record, so it could only say those details were not visible in its evidence."
+  }
+}

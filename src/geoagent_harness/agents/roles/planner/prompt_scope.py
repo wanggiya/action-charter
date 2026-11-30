@@ -28,6 +28,42 @@ def prune_definitions(schema):
     return result
 
 
+def requested_geographic_distance(message):
+    """Resolve two explicitly supplied longitude/latitude positions and units."""
+    text = message.casefold()
+    if (not re.search(r'\b(?:wgs\s*84|epsg:4326)\b', text)
+            or not re.search(r'\b(?:distance|far apart)\b', text)
+            or re.search(r'\blat(?:itude)?\s*[,/–-]\s*lon(?:gitude)?\b', text)
+            or re.search(r'\b(?:bearing|rhumb|ellipsoid\w*|route|road|buffer|export|save|write to|compare)\b', text)):
+        return None
+    number = r'([+-]?(?:\d{1,3}(?:\.\d{1,16})?|\.\d{1,16}))'
+    positions = re.findall(r'\[\s*' + number + r'\s*,\s*' + number + r'\s*\]', text)
+    units = set()
+    for name, pattern in (('kilometers', r'km|kilomet(?:er|re)s?'),
+                          ('meters', r'met(?:er|re)s?'), ('miles', r'miles?')):
+        if re.search(r'\b(?:' + pattern + r')\b', text):
+            units.add(name)
+    if len(positions) != 2 or len(units) != 1:
+        return None
+    points = [[float(x), float(y)] for x, y in positions]
+    if any(abs(x) > 180 or abs(y) > 90 for x, y in points):
+        return None
+    return [*points, {'units': units.pop()}]
+
+
+def requested_total_line_length(message):
+    """Recognize an explicit single-layer total, leaving mixed requests broad."""
+    text = message.casefold()
+    paths = set(re.findall(r'[^\s`"\',;]+\.(?:gpkg|geojson)\b', text))
+    if len(paths) != 1 or not re.search(r'\b(?:total\s+(?:road\s+)?length|(?:length|distance)\s+of\s+all\s+(?:the\s+)?roads)\b', text):
+        return False
+    return not re.search(
+        r'\b(?:turf(?:\.js)?|geodesic|great.circle|each|per[- ](?:road|feature|district|region)|'
+        r'between|buffer|join|overlay|clip|export|save|reproject|filter|group|inspect|polygon|area|by\s+(?:district|region|road)|miles?|feet)\b',
+        text,
+    )
+
+
 def schema_scope(message, available, existing=(), *, selected=False, acquisition=False, data_kinds=()):
     text=message.casefold()
     csv=bool(re.search(r'\.(?:csv|tsv|xlsx|jsonl|ndjson|json)\b|\bcsv\b|\bpandas\b|\btabular\b',text))
@@ -54,6 +90,56 @@ def schema_scope(message, available, existing=(), *, selected=False, acquisition
     from geoagent_harness.agents.roles.planner.request_coverage import requested_table_operations, requests_statistics
     table_requested=requested_table_operations(message,existing)
     from geoagent_harness.agents.roles.planner.request_coverage import requests_evidence_report
+    if ('turf_analysis' in available and not acquisition and not csv
+            and set(existing).issubset({'turf_analysis'}) and requested_geographic_distance(message)):
+        return ['turf_analysis']
+    if ('measure_vector_geometry' in available and not selected and not acquisition and not csv
+            and set(existing).issubset({'measure_vector_geometry'})
+            and requested_total_line_length(message) and not requests_evidence_report(message)):
+        return ['measure_vector_geometry']
+    vector_paths = set(re.findall(r'[^\s`"\',;]+\.(?:gpkg|geojson)\b', text))
+    if ('measure_lines_by_region' in available and not selected and not acquisition and not csv
+            and set(existing).issubset({'measure_lines_by_region'}) and len(vector_paths) == 3
+            and re.search(r'\b(?:road|line|route|street)s?\b', text)
+            and re.search(r'\b(?:district|region|zone)s?\b', text)
+            and re.search(r'\b(?:expos\w*|inside|within)\b', text)
+            and re.search(r'\b(?:length|kilomet(?:re|er)s?|percentage|share)\b', text)
+            and not re.search(r'\b(?:convert|reproject|export|save|buffer|raster|postgis)\b', spatial_text)):
+        return ['measure_lines_by_region']
+    if ('reproject_vector' in available and not acquisition and not csv
+            and set(existing).issubset({'inspect_vector', 'reproject_vector'})
+            and re.match(r'^\s*(?:please\s+)?reproject\b', text)
+            and re.search(r'\.(?:geojson|gpkg|shp)\b', text)
+            and not re.search(r'\.tiff?\b|\b(?:join|overlay|buffer|report|postgis|postgresql)\b', text)):
+        return [skill for skill in available if skill in {'inspect_vector', 'reproject_vector'}]
+    gpkg_inspect_export = re.match(
+        r'^\s*(?:please\s+)?inspect\s+[`"\']?[^\s`"\',;]+\.gpkg[`"\']?'
+        r'\s*,?\s+then\s+(?:export|convert)\s+(?:only\s+)?(?:the\s+)?[^.!?]+?\blayer\b',
+        text,
+    )
+    named_vector_layer = (
+        'convert_vector' in available and not acquisition and not csv and not table_requested
+        and set(existing).issubset({'inspect_vector', 'convert_vector'})
+        and (gpkg_inspect_export or re.match(r'^\s*(?:please\s+)?convert\b', text))
+        and re.search(r'\blayer\b', text) and re.search(r'\.gpkg\b', text)
+        and not re.search(r'\b(?:reproject|join|overlay|merge|clip|buffer|raster|postgis|postgres(?:ql)?|'
+                          r'database|report|load|import|publish|snakemake)\b', text)
+        and not re.search(r'\bexport\b', text[gpkg_inspect_export.end():] if gpkg_inspect_export else text)
+        and not re.search(r'\.tiff?\b', text)
+    )
+    if named_vector_layer:
+        return [skill for skill in available if skill in {'inspect_vector', 'convert_vector'}]
+    raster_reprojection = (
+        'convert_raster' in available and not acquisition and not csv
+        and not table_requested and set(existing).issubset({'inspect_raster', 'convert_raster'})
+        and re.match(r'^\s*(?:please\s+)?reproject\b', text)
+        and re.search(r'\.tiff?\b', text) and re.search(r'\bepsg:\d+\b', text)
+        and not re.search(r'\b(?:join|overlay|merge|clip|buffer|vector|postgis|postgres(?:ql)?|database|'
+                          r'geojson|geopackage|shapefile|report|export|load|import|publish|snakemake)\b', text)
+        and not re.search(r'\.(?:gpkg|shp)\b', text)
+    )
+    if raster_reprojection:
+        return [skill for skill in available if skill in {'inspect_raster', 'convert_raster'}]
     inspection_planning = (csv and not spatial and not calculation and not text_candidate
         and not table_requested and not acquisition and set(existing).issubset({'inspect_csv'})
         and re.search(r'\b(?:inspect|profile|analy[sz]e|summari[sz]e)\b',text)
@@ -150,6 +236,30 @@ def compact_calculation_schema(schema):
     result = walk(result)
     result['$defs']['Expression'] = {'oneOf': union}
     return result
+
+
+def focus_geopackage_layer_instructions(system):
+    """Keep the first proposal focused on a named-layer conversion."""
+    detailed = set(system['operation_argument_schemas'])
+    for key in ('conversion_clarification_example', 'conversion_arguments_example',
+                'tabular_dataflow_example', 'deferred_operation_schema_ids'):
+        system.pop(key, None)
+    system['prompt_profile'] = 'geopackage-layer-focused-v1'
+    system['schema_scope_note'] = 'The initial proposal describes the relevant vector operations. A correction can supply other available schemas when needed.'
+    system['mandatory_rules'] = [
+        'Return one JSON reply matching required_json_schema. Include the complete proposed workflow with short step purposes. Omit unused optional fields.',
+        'For a named GeoPackage layer export use convert_vector with path, source_layer and target_path. Use the exact requested layer name. When inspection was requested, add inspect_vector on the same source first and make conversion depend on it.',
+        'Use the exact supplied source under data/input and requested fresh destination under data/output. Ask for genuinely missing inputs rather than substituting files or layers.',
+        'Propose only the requested operations. Preserve any extra approval gates. Backend policy binds required write approval and validation. Nothing has been inspected, written, authorized or verified at planning time.',
+        'Outcome summaries use recorded evidence after execution. Do not invent feature counts, CRS, extent or geometry quality. Do not add an operation for an on-screen summary.',
+    ]
+    system['required_skill_arguments'] = {
+        key: value for key, value in system.get('required_skill_arguments', {}).items()
+        if key in detailed
+    }
+    system['selected_skill_requirements'] = [
+        item for item in system.get('selected_skill_requirements', []) if item['skill'] in detailed
+    ]
 
 
 def focus_table_inspection_instructions(system):

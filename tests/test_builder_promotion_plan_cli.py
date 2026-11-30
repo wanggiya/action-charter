@@ -127,8 +127,9 @@ def test_cli_rejects_invalid_promotion_inputs(
     )
 
 def test_cli_creates_immutable_promotion_plan(
-    monkeypatch,
+    monkeypatch, tmp_path,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     plan = promotion_plan()
 
     def create_plan(**kwargs):

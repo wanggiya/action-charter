@@ -21,11 +21,12 @@ export function useCanvasZoom(ref: RefObject<HTMLDivElement | null>, size: {widt
   const animate = useCallback((value:number,x:number,y:number) => {
     const element=ref.current;
     if(!element) return;
-    anchor.current={x,y,graphX:(element.scrollLeft+x)/current.current,graphY:(element.scrollTop+y)/current.current};
+    const canvas=element.querySelector<HTMLElement>(".canvas");
+    anchor.current={x,y,graphX:(element.scrollLeft+x-(canvas?.offsetLeft??0))/current.current,
+      graphY:(element.scrollTop+y-(canvas?.offsetTop??0))/current.current};
     target.current=Math.max(.2,Math.min(1.1,value));
     if(active.current) return;
     active.current=true; element.classList.add("is-zooming");
-    const canvas=element.querySelector<HTMLElement>(".canvas");
     const sizer=element.querySelector<HTMLElement>(".canvas-sizer");
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let previous=performance.now();
@@ -36,10 +37,10 @@ export function useCanvasZoom(ref: RefObject<HTMLDivElement | null>, size: {widt
       const done=Math.abs(target.current-current.current)<.0002;
       if(done) current.current=target.current;
       if(canvas) canvas.style.transform=`scale(${current.current})`;
-      if(sizer) {sizer.style.width=`${size.width*current.current}px`;sizer.style.height=`${size.height*current.current}px`;}
+      if(sizer) {sizer.style.width=`${size.width*current.current}px`;sizer.style.height=`${size.height*current.current}px`;sizer.style.setProperty("--graph-scale",String(current.current));}
       const a=anchor.current;
-      element.scrollLeft=a.graphX*current.current-a.x;
-      element.scrollTop=a.graphY*current.current-a.y;
+      element.scrollLeft=a.graphX*current.current+(canvas?.offsetLeft??0)-a.x;
+      element.scrollTop=a.graphY*current.current+(canvas?.offsetTop??0)-a.y;
       if(done) stop(); else frame.current=requestAnimationFrame(tick);
     };
     frame.current=requestAnimationFrame(tick);

@@ -18,31 +18,32 @@ import {AdvancedWorkspace} from './workspaces/AdvancedWorkspace';
 import {PlannerWorkspace} from './workspaces/PlannerWorkspace';
 import {GraphWorkspace} from './workspaces/GraphWorkspace';
 import {ResultsWorkspacePanel} from './workspaces/ResultsWorkspacePanel';
+import {StudioDataPane} from './workspaces/StudioDataPane';
 import {GraphInspector} from './workspaces/GraphInspector';
 
-function WorkspaceShell() {
+function WorkspaceShell({studio}:{studio:boolean}) {
  const bindings=useWorkspaceModel(useWorkspaceBindings());
  let actions: WorkspaceActions;
  const context={...bindings,actions:()=>actions};
  actions=batchActions({...createSettingsActions(context), ...createPlannerActions(context), ...createGraphActions(context), ...createResultsActions(context), ...createSourcesActions(context), ...createAdvancedActions(context)},bindings.batchWorkspace);
- const {connectionTarget,selected,newEdgeKind}=bindings;
+ const {connectionTarget,selected,newEdgeKind,studioData,setStudioData,studioTheme,setStudioTheme}=bindings;
  const {canConnect}=actions;
  const connectionCompatible = Boolean(connectionTarget && canConnect(selected.id, connectionTarget.id, newEdgeKind));
  const value={...bindings,...actions,connectionCompatible};
  useWorkspaceEffects(value);
  const {appearance,advancedOpen,intentOpen,textPlannerOpen,rightPanelOpen,outcomeOpen,inspectorClosed}=value;
- return <WorkspaceContextProvider value={value}><main className={`app-shell ${advancedOpen ? "advanced-open" : ""}`} data-button-style={appearance.buttonStyle} data-filled-text={appearance.filledText}>
- <WorkspaceHeader/>
+ return <WorkspaceContextProvider value={value}><main className={`app-shell ${advancedOpen ? "advanced-open" : ""}`} data-studio-theme={studio?studioTheme:undefined} data-button-style={studio?undefined:appearance.buttonStyle} data-filled-text={studio?undefined:appearance.filledText}>
+ <WorkspaceHeader studioData={studioData} setStudioData={setStudioData} studioTheme={studio?studioTheme:undefined} onToggleStudioTheme={()=>setStudioTheme(theme=>theme==="light"?"dark":"light")}/>
  <SettingsWorkspace/>
  <SavedRecordsWorkspace/>
  <AdvancedWorkspace/>
- <div className={`workspace ${intentOpen || textPlannerOpen ? "intent-open" : ""} ${textPlannerOpen ? "text-planner-open" : ""} ${rightPanelOpen ? "right-panel-open" : ""} ${outcomeOpen ? "outcome-page" : ""} ${inspectorClosed ? "inspector-closed" : ""}`}>
+ <div className={`workspace ${studio&&studioData?"studio-data-page":""} ${intentOpen || textPlannerOpen ? "intent-open" : ""} ${textPlannerOpen ? "text-planner-open" : ""} ${rightPanelOpen ? "right-panel-open" : ""} ${outcomeOpen ? "outcome-page" : ""} ${inspectorClosed ? "inspector-closed" : ""}`}>
   <PlannerWorkspace/>
-  <GraphWorkspace/>
-  <ResultsWorkspacePanel/>
-  <GraphInspector/>
+  <GraphWorkspace studio={studio}/>
+  <ResultsWorkspacePanel studio={studio}/>
+  {studio&&textPlannerOpen&&!rightPanelOpen?<StudioDataPane full={studioData}/>:<GraphInspector/>}
  </div>
  </main></WorkspaceContextProvider>;
 }
 
-export default function App(){return <WorkspaceStoreProvider><WorkspaceShell/></WorkspaceStoreProvider>;}
+export default function App({studio=false}:{studio?:boolean}){return <WorkspaceStoreProvider><WorkspaceShell studio={studio}/></WorkspaceStoreProvider>;}

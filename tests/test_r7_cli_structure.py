@@ -20,11 +20,15 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = json.loads((ROOT / 'tests/architecture/r7_cli_contract.json').read_text())
 
 
+ADDED_COMMANDS = {'project-identity', 'protected-group-counts',
+                  'record-protected-csv-counts', 'read-protected-group-counts'}
+
+
 def original_app():
     # P0-2b explicitly adds one offline command. Preserve the entire original
     # 150-command compatibility snapshot rather than replacing its golden hash.
     app = copy.copy(cli.app)
-    app.registered_commands = [item for item in app.registered_commands if item.name != 'project-identity']
+    app.registered_commands = [item for item in app.registered_commands if item.name not in ADDED_COMMANDS]
     # Compare the frozen pre-D2 discover command, retaining every original
     # parameter/help contract. Test the additive public options separately.
     for index, item in enumerate(app.registered_commands):
@@ -81,7 +85,7 @@ def command_contract(command):
 
 
 def test_all_command_names_order_parameters_and_defaults_match_before_extraction():
-    assert 'project-identity' in get_command(cli.app).commands
+    assert ADDED_COMMANDS <= get_command(cli.app).commands.keys()
     command = get_command(original_app())
     contract = command_contract(command)
     digest = hashlib.sha256(json.dumps(contract, separators=(',', ':')).encode()).hexdigest()

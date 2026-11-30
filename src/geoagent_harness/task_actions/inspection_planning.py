@@ -22,6 +22,20 @@ PATTERN=re.compile(r'\s*inspect\s+(?P<files>'+FILENAME+r'(?:\s*,\s*'+FILENAME+r'
 
 
 def plan_for_request(message,available):
+    worksheet = re.fullmatch(
+        r'\s*inspect\s+(?P<path>[^\s,;]+\.xlsx),\s*worksheet\s+(?P<sheet>[\w-]+)\.\s*'
+        r'(?:set analysis\.source_options\.sheet to (?P<explicit>[\w-]+)\.\s*)?'
+        r'(?:return row count and column names, and recommend fields from this sheet\.\s*)?'
+        r'no writes\.?\s*', message, re.I)
+    if worksheet and 'inspect_csv' in available and worksheet['explicit'] in (None, worksheet['sheet']):
+        try:
+            path = relative_path(worksheet['path'], 'input')
+        except ValueError:
+            return None
+        return WorkflowPlan(summary=f"Inspect worksheet {worksheet['sheet']}", steps=[
+            PlanStep(step_id='step_1', skill='inspect_csv', purpose='Profile the selected worksheet',
+                     arguments={'path': path, 'analysis': {'source_options': {'sheet': worksheet['sheet']}}},
+                     depends_on=[])])
     aggregate = re.fullmatch(
         r'\s*aggregate (?P<path>[^\s;]+\.(?:csv|tsv))\.\s*'
         r'group by (?P<groups>[a-zA-Z0-9_, ]+)\.\s*'
@@ -43,13 +57,14 @@ def plan_for_request(message,available):
         return WorkflowPlan(summary='Full-file grouped CSV export', steps=[PlanStep(step_id='step_1',skill='aggregate_csv',
             purpose='Aggregate the complete source into a fresh CSV; explicit authorization required',arguments=arguments,depends_on=[])])
     profile = re.fullmatch(
-        r'\s*profile\s+(?P<path>[^\s;]+\.(?:csv|tsv))'
+        r'\s*(?:profile|inspect)\s+(?:the full\s+)?(?P<path>[^\s;]+\.(?:csv|tsv))'
         r'(?:\s+using\s+(?P<codebook>[^\s;]+\.csv))?\.\s*'
         r'(?:group by (?P<groups>[a-zA-Z0-9_, ]+)\.\s*)?'
         r'(?:summarize (?P<numeric>[a-zA-Z0-9_, ]+)\.\s*)?'
         r'(?:count distinct (?P<distinct>[a-zA-Z0-9_, ]+)\.\s*)?'
+        r'(?:recommend fields and a descriptive analysis\.\s*)?'
         r'(?:no writes\.?\s*)?', message, re.I)
-    if profile and 'inspect_csv' in available:
+    if profile and 'inspect_csv' in available and (profile['codebook'] or re.match(r'\s*profile\b', message, re.I)):
         try:
             from geoagent_harness.contracts.analysis_options import AnalysisOptions
             analysis = {'codebook_path': relative_path(profile['codebook'], 'input') if profile['codebook'] else None}
@@ -142,7 +157,7 @@ def resolve_followup(message, plan):
     if not request:return None
     paths=[]
     for step in plan.steps if plan else []:
-        for key in ('path','right_path'):
+        for key in ('path','right_path','mask_path'):
             value=step.arguments.get(key)
             if not isinstance(value,str):continue
             try:path=relative_path(value,'input')

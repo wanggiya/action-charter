@@ -11,7 +11,7 @@ import { PlannerContextDisclosure } from "./PlannerContextDisclosure";
 import { canRestorePlan } from "../lib/saved-plan-recovery";
 import { PanelResize } from "./PanelResize";
 import { useEffect, useRef, useState } from "react";
-import { Bot, Settings, X, Send, Plus, RefreshCw, ChevronDown, Search, Check } from "lucide-react";
+import { MessagesSquare, Settings, X, Send, Plus, RefreshCw, ChevronDown, Search, Check } from "lucide-react";
 import { loadPlannerSkills, saveGeneratedPlannerPlan, type SavedPlanInventory, type InterfacePlannerResult, type SavedPlannerResult, type PlannerSkillCatalog } from "../lib/interface-api";
 import { skillLabel } from "../lib/skill-labels";
 import { loadPlannerConversations, newConversationId, plannerConversation, capabilityControl, readPlannerSubmission, type PlannerConversation } from "../lib/planner-conversation";
@@ -53,7 +53,7 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
   const [draft, setDraft] = useState("");
   const [successfulSelection,setSuccessfulSelection]=useState<string|null>(null);
   useEffect(()=>setSuccessfulSelection(null),[id]);
-  useEffect(()=>{const compose=(event:Event)=>{const detail=(event as CustomEvent<{message:string;successfulMethodId?:string}>).detail;const message=detail?.message;if(typeof message==="string"){setSuccessfulSelection(detail.successfulMethodId&&/^[a-f0-9]{64}$/.test(detail.successfulMethodId)?detail.successfulMethodId:null);setDraft(message);requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('[aria-label="Message Planner"]')?.focus());}};window.addEventListener("actioncharter:planner-compose-message",compose);return()=>window.removeEventListener("actioncharter:planner-compose-message",compose);},[]);
+  useEffect(()=>{const compose=(event:Event)=>{const detail=(event as CustomEvent<{message:string;successfulMethodId?:string}>).detail;const message=detail?.message;if(typeof message==="string"){setSuccessfulSelection(detail.successfulMethodId&&/^[a-f0-9]{64}$/.test(detail.successfulMethodId)?detail.successfulMethodId:null);setDraft(message);requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('.planner-composer textarea')?.focus());}};window.addEventListener("actioncharter:planner-compose-message",compose);return()=>window.removeEventListener("actioncharter:planner-compose-message",compose);},[]);
   const [composerHeight,setComposerHeight]=useState(112);
   const composerDrag=useRef<{y:number;height:number}|null>(null);
   const resizeComposer=(height:number,panel:HTMLElement|null)=>setComposerHeight(Math.max(72,Math.min(height,320,(panel?.clientHeight??700)*0.45)));
@@ -122,7 +122,12 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
     }).catch((e: unknown) => { if (active) { setError(e instanceof Error ? e.message : "Conversation recovery failed"); setLoaded(true); } });
     return () => { active = false; };
   }, [id,reloadVersion]);
-  useEffect(() => { if (visible) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [conversation, pendingMessage, visible]);
+  useEffect(() => {
+    const pane = scrollRef.current;
+    if (!visible || !pane) return;
+    const transcriptHeight = pane.querySelector('.planner-messages')?.scrollHeight ?? 0;
+    pane.scrollTo({ top: Math.max(0, transcriptHeight - pane.clientHeight), behavior: "smooth" });
+  }, [conversation, pendingMessage, visible]);
   const publish = async (result: InterfacePlannerResult) => {
     // Saving must succeed before replacing the current workflow.
     const base = currentRef.current.plan?.plan_sha256;
@@ -251,9 +256,8 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
   },[]);
   return <aside hidden={!visible} className="intent-workbench text-planner planner-dialogue" aria-label="Planner agent">
     <PanelResize side="planner"/>
-    <header><h2><Bot size={20}/> Planner agent</h2><div><button type="button" aria-label="Refresh saved chat" title="Reload this chat and the chat list after CLI work; preserves your draft message" disabled={busy||editsPending||!loaded} onClick={()=>{setError("");setReloadVersion(v=>v+1);}}><RefreshCw size={16}/></button><button aria-label="Conversation settings" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(value=>!value)}><Settings size={18}/></button><button disabled={busy||editsPending} title="Start a separate conversation with its own saved history" onClick={() => { onScopeChange();setId(newConversationId()); setConversation(null); setSelectedSkills([]); setDraft(""); setError(""); }}><Plus size={15}/> New chat</button><button onClick={onClose} aria-label="Close planner"><X size={18}/></button></div></header>
+    <header><h2><span className="planner-heading-icon"><MessagesSquare size={17} aria-hidden="true"/></span> Planner agent</h2><div><button type="button" aria-label="Refresh saved chat" title="Reload this chat and the chat list after CLI work; preserves your draft message" disabled={busy||editsPending||!loaded} onClick={()=>{setError("");setReloadVersion(v=>v+1);}}><RefreshCw size={16}/></button><button aria-label="Conversation settings" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(value=>!value)}><Settings size={18}/></button><button disabled={busy||editsPending} title="Start a separate conversation with its own saved history" onClick={() => { onScopeChange();setId(newConversationId()); setConversation(null); setSelectedSkills([]); setDraft(""); setError(""); }}><Plus size={15}/> New chat</button><button onClick={onClose} aria-label="Close planner"><X size={18}/></button></div></header>
     {sessions.length > 0 && <select className="planner-session-picker" aria-label="Saved planning conversation" disabled={busy||editsPending} value={sessions.some((session) => session.conversation_id === id) ? id : ""} onChange={(event) => { if (event.target.value) { onScopeChange();setConversation(null);setSelectedSkills([]);setId(event.target.value); setError(""); setDraft(""); } }}><option value="" disabled>Current new conversation</option>{sessions.map((session) => <option key={session.conversation_id} value={session.conversation_id}>{session.summary?.trim() || "Untitled chat"}</option>)}</select>}
-    <ChatWorkflowHistory id={id} revision={conversation?.revision??0} disabled={busy||editsPending||!loaded} onOpen={onHistoryOpen} onCurrent={onHistoryCurrent} onContinued={()=>{onHistoryCurrent();setError('');setReloadVersion(v=>v+1);}}/>
     {settingsOpen&&<section ref={settingsRef} className="planner-settings-popover" aria-label="Conversation settings" onKeyDown={event=>{if(event.key==='Escape')setSettingsOpen(false);}}>
       <header><strong>Conversation settings</strong><button aria-label="Close conversation settings" onClick={()=>setSettingsOpen(false)}><X size={16}/></button></header>
     <label className="agent-mode-control">Agent mode<select aria-label="Task agent mode" value={agentMode??""} disabled={busy||editsPending||!loaded} onChange={event=>{const mode=event.target.value as "single"|"three";setBusy(true);setError('');void plannerConversation('configure_agent_mode',id,conversation?.revision??0,'',null,[],null,true,null,null,'',null,null,{agent_mode:mode}).then(state=>{setConversation(state);setAgentMode(mode);}).catch(e=>setError(String(e))).finally(()=>setBusy(false));}}><option value="" disabled>Choose mode for this task…</option><option value="single">Single agent</option><option value="three">Three agents · Planner / Executor / Critic</option></select></label>
@@ -267,6 +271,25 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
       <div className="planner-history-control"><span id="planner-recommendations-label">Use outcome recommendations</span><button className="planner-history-switch" type="button" role="switch" aria-labelledby="planner-recommendations-label" aria-checked={conversation?.recommendations_enabled??false} disabled={busy||!loaded||editsPending} onClick={()=>void toggleRecommendations()}><span className="history-switch-track" aria-hidden="true"/><span className="history-switch-thumb" aria-hidden="true"/><span className="history-switch-label history-switch-off" aria-hidden="true">Off</span><span className="history-switch-label history-switch-on" aria-hidden="true">On</span></button></div>
       <small>This chat only; default OFF. Rank current operations from verified checks, without sharing chats or granting authority. Chat memory preference applies across chats in this browser.</small>
     </section>}
+    <div className="planner-reading-pane" ref={scrollRef}>
+    <div className="planner-messages" role="log" aria-label="Planning conversation" aria-live="polite">
+      {!conversation?.messages.length && <p className="planner-welcome">Describe your task and files. Then ask me to add, remove or change workflow steps. Bare filenames resolve under data/input.</p>}
+      {conversation?.messages.map((entry, index) => {
+        const analyticalReply=entry.role==='assistant'&&index===conversation.messages.length-1&&conversation.context_usage?.model_request?.stage==='analytical_exploration'&&conversation.analytical_session;
+        const ids = analyticalReply?[...new Set(analyticalReply.journal.map(j=>j.tool))]:entry.role === "user" ? entry.selected_skill_ids : entry.plan_skill_ids;
+        const previous = conversation.messages.slice(0, index).reverse().find((item) => item.role === "assistant" && item.plan_skill_ids != null)?.plan_skill_ids ?? [];
+        const added = !analyticalReply && entry.role === "assistant" && ids ? ids.filter((skill) => !previous.includes(skill)) : [];
+        const removed = !analyticalReply && entry.role === "assistant" && ids ? previous.filter((skill) => !ids.includes(skill)) : [];
+        const longReply = entry.role === "assistant" && entry.content.length > 720;
+        return <article className={`planner-message role-${entry.role}`} key={`${id}-${index}`}><small>{entry.role === "user" ? "You" : "Planner"}</small>{longReply ? <><p>{entry.content.slice(0, 720).replace(/\s+\S*$/, "")}…</p><details><summary>Read full reply</summary><p>{entry.content}</p></details></> : <p>{entry.content}</p>}<div className="conversation-skill-tags" aria-label={analyticalReply?"Analytical tools at this reply":entry.role === "user" ? "Submitted skill selection" : "Workflow skills at this reply"}><small>{analyticalReply?"Analytical tools":entry.role === "user" ? "Selected skills" : "Workflow skills"}</small>{ids == null ? <span className="conversation-skill-tag">Not recorded for this older message</span> : ids.length ? ids.map((skill) => <span className="conversation-skill-tag" title={skill} key={skill}>{skillLabel(skill)}</span>) : <span className="conversation-skill-tag">{entry.role === "user" ? "Automatic" : "No proposal yet"}</span>}{added.map((skill) => <span className="conversation-skill-tag skill-added" key={`added-${skill}`} title={skill}>+ {skillLabel(skill)}</span>)}{removed.map((skill) => <span className="conversation-skill-tag skill-removed" key={`removed-${skill}`} title={skill}>− {skillLabel(skill)}</span>)}</div></article>;
+      })}
+      {conversation?.analytical_session&&<AnalyticalEvidence session={conversation.analytical_session}/>}
+      {conversation?.capability_candidate&&<CapabilityCandidateCard candidate={conversation.capability_candidate} enabled={conversation.acquisition_enabled} busy={busy||editsPending} onInstall={()=>void continueCapability(true)} onContinue={()=>void continueCapability(false)}/>}
+      {conversation?.recipe_candidate&&<RecipeCandidateCard candidate={conversation.recipe_candidate} disabled={busy||editsPending}/>}
+      {pendingMessage && <article className="planner-message role-user"><small>You · sending</small><p>{pendingMessage}</p><div className="conversation-skill-tags"><small>Selected skills</small>{selectedSkills.length ? selectedSkills.map((skill) => <span className="conversation-skill-tag" key={skill}>{skillLabel(skill)}</span>) : <span className="conversation-skill-tag">Automatic</span>}</div></article>}
+      {busy && <p className="intent-notice">{pendingMessage?(inspectOnSend?'Planning, checking scope and inspecting eligible data…':'Thinking and validating…'):'Saving conversation context…'}</p>}
+    </div>
+    <ChatWorkflowHistory id={id} revision={conversation?.revision??0} disabled={busy||editsPending||!loaded} onOpen={onHistoryOpen} onCurrent={onHistoryCurrent} onContinued={()=>{onHistoryCurrent();setError('');setReloadVersion(v=>v+1);}}/>
     {conversation?.agent_attempt&&<small role="status">Last agent attempt: {conversation.agent_attempt.mode} · {conversation.agent_attempt.metrics.model_calls} model calls. A failed attempt does not replace the saved workflow.</small>}
     {conversation?.agent_coordination&&<details className="task-agent-report"><summary>{conversation.agent_coordination.mode==='single'?'Single agent':'Three agents'} · {conversation.agent_coordination.metrics.model_calls} model calls</summary><p>{conversation.agent_coordination.metrics.elapsed_seconds}s · {conversation.agent_coordination.metrics.token_usage_complete?`${conversation.agent_coordination.metrics.prompt_tokens} input + ${conversation.agent_coordination.metrics.completion_tokens} output tokens`:'Token usage not fully reported'}</p>{conversation.agent_coordination.reviews.map((review,i)=><p key={i}>{review.role}: {review.assessment?.summary??review.finding}</p>)}</details>}
     {conversation?.context_usage?.model_request?.stage==='analytical_exploration'&&<small role="status">Analytical exploration · read-only calculations · workflow unchanged</small>}
@@ -287,22 +310,6 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
       <small>This shows evidence supplied to the last completed planning request, not a live run inventory. Historical evidence grants no authority; current contracts and authorization still apply.</small>
     </details>:null}
 
-    <div className="planner-messages" ref={scrollRef} role="log" aria-label="Planning conversation" aria-live="polite">
-      {!conversation?.messages.length && <p className="planner-welcome">Describe your task and files. Then ask me to add, remove or change workflow steps. Bare filenames resolve under data/input.</p>}
-      {conversation?.messages.map((entry, index) => {
-        const analyticalReply=entry.role==='assistant'&&index===conversation.messages.length-1&&conversation.context_usage?.model_request?.stage==='analytical_exploration'&&conversation.analytical_session;
-        const ids = analyticalReply?[...new Set(analyticalReply.journal.map(j=>j.tool))]:entry.role === "user" ? entry.selected_skill_ids : entry.plan_skill_ids;
-        const previous = conversation.messages.slice(0, index).reverse().find((item) => item.role === "assistant" && item.plan_skill_ids != null)?.plan_skill_ids ?? [];
-        const added = !analyticalReply && entry.role === "assistant" && ids ? ids.filter((skill) => !previous.includes(skill)) : [];
-        const removed = !analyticalReply && entry.role === "assistant" && ids ? previous.filter((skill) => !ids.includes(skill)) : [];
-        return <article className={`planner-message role-${entry.role}`} key={`${id}-${index}`}><small>{entry.role === "user" ? "You" : "Planner"}</small><p>{entry.content}</p><div className="conversation-skill-tags" aria-label={analyticalReply?"Analytical tools at this reply":entry.role === "user" ? "Submitted skill selection" : "Workflow skills at this reply"}><small>{analyticalReply?"Analytical tools":entry.role === "user" ? "Selected skills" : "Workflow skills"}</small>{ids == null ? <span className="conversation-skill-tag">Not recorded for this older message</span> : ids.length ? ids.map((skill) => <span className="conversation-skill-tag" title={skill} key={skill}>{skillLabel(skill)}</span>) : <span className="conversation-skill-tag">{entry.role === "user" ? "Automatic" : "No proposal yet"}</span>}{added.map((skill) => <span className="conversation-skill-tag skill-added" key={`added-${skill}`} title={skill}>+ {skillLabel(skill)}</span>)}{removed.map((skill) => <span className="conversation-skill-tag skill-removed" key={`removed-${skill}`} title={skill}>− {skillLabel(skill)}</span>)}</div></article>;
-      })}
-      {conversation?.analytical_session&&<AnalyticalEvidence session={conversation.analytical_session}/>}
-      {conversation?.capability_candidate&&<CapabilityCandidateCard candidate={conversation.capability_candidate} enabled={conversation.acquisition_enabled} busy={busy||editsPending} onInstall={()=>void continueCapability(true)} onContinue={()=>void continueCapability(false)}/>}
-      {conversation?.recipe_candidate&&<RecipeCandidateCard candidate={conversation.recipe_candidate} disabled={busy||editsPending}/>}
-      {pendingMessage && <article className="planner-message role-user"><small>You · sending</small><p>{pendingMessage}</p><div className="conversation-skill-tags"><small>Selected skills</small>{selectedSkills.length ? selectedSkills.map((skill) => <span className="conversation-skill-tag" key={skill}>{skillLabel(skill)}</span>) : <span className="conversation-skill-tag">Automatic</span>}</div></article>}
-      {busy && <p className="intent-notice">{pendingMessage?(inspectOnSend?'Planning, checking scope and inspecting eligible data…':'Thinking and validating…'):'Saving conversation context…'}</p>}
-    </div>
     {conversation?.context_usage?.analysis_goals&&<AnalysisGoals value={conversation.context_usage.analysis_goals} disabled={busy||editsPending||!loaded} onPrepare={message=>void send(message)}/>}
     {conversation?.active_task_id&&plan&&conversation.planner_result?.plan_sha256!==plan.plan_sha256&&<button type="button" disabled={busy||editsPending} onClick={()=>void bindWorkflow()}>Use current workflow in this conversation</button>}
     {conversation?.planner_result && conversation.planner_result.plan_sha256 !== plan?.plan_sha256 && <button disabled={busy || editsPending} onClick={() => { setBusy(true); setError(""); void publish(conversation.planner_result!).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not open conversation plan")).finally(() => setBusy(false)); }}>Open conversation plan</button>}
@@ -310,6 +317,7 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
     <RequestDiagnostics conversationId={id} version={`${conversation?.revision??0}:${busy}:${pendingSubmission??''}`} reveal={diagnosticsReveal}/>
     {editsPending && <p className="intent-notice">Validate and save, or discard your graph edits before sending a planner message.</p>}
     {successfulSelection&&<div className="planner-saved-method-choice"><span>Saved workflow selected · this chat</span><button type="button" aria-label="Clear saved workflow selection" disabled={busy} onClick={()=>setSuccessfulSelection(null)}><X size={13}/></button></div>}
+    </div>
     <form className="planner-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}><div className="composer-resize-handle" role="separator" aria-label="Resize message area" aria-orientation="horizontal" aria-valuemin={72} aria-valuemax={320} aria-valuenow={Math.round(composerHeight)} tabIndex={0}
       onPointerDown={event=>{event.preventDefault();composerDrag.current={y:event.clientY,height:composerHeight};event.currentTarget.setPointerCapture(event.pointerId);}}
       onPointerMove={event=>{if(composerDrag.current)resizeComposer(composerDrag.current.height+composerDrag.current.y-event.clientY,event.currentTarget.closest('aside'));}}

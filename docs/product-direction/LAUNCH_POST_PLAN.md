@@ -1,11 +1,25 @@
 # First public post — plan and checklist
 
-Recorded 2026-11-20. **Owner priority.** Goal: publish the first LinkedIn post marking
+Recorded 2026-11-20. **Earlier launch plan.** Goal: publish the first LinkedIn post marking
 **four months of development** (first commit 2026-07-26; four months on 2026-11-26)
 **no later than Sunday 2026-11-29**.
 
 Communication rules: [MARKET_POSITION_AND_STRATEGY.md — Public communication](MARKET_POSITION_AND_STRATEGY.md#public-communication-linkedin-talks-posts).
 Phase 2 context: [PHASE_2_PLAN.md](PHASE_2_PLAN.md) (task **P2-DEMO**).
+
+**2026-11-29: first post published by the owner.** Remaining ideas (Claude/Codex comparison, benchmark write-up) move to post #2 in 1–2 weeks — see [PHASE_2_PLAN.md](PHASE_2_PLAN.md#status-and-next-steps-2026-11-29--read-first).
+
+**Updated 2026-11-23 (owner):** post date stays **by 2026-11-29**. Topic: GIS —
+*"I checked the GIS output of AI coding agents with independent verification"*: the
+ten-task GIS pilot, experiment X2 (Claude Code and/or Codex outputs scored by our
+checkers) and ActionCharter's own results, all on synthetic fixtures. No claim of GIS
+feature parity. Tasks X1/X2: [GIS benchmark plan](GIS_BENCHMARK_PLAN.md#external-agents-and-api-models-2026-11-23);
+direction: [PLATFORM_DIRECTION.md](PLATFORM_DIRECTION.md). Security checklist, materials
+and "do not" rules below still apply; the diabetes demo script is replaced.
+
+**Priority updated 2026-11-22:** the [GIS benchmark plan](GIS_BENCHMARK_PLAN.md) now governs pre-demo work. The schedule and diabetes demo below are retained as the earlier proposal.
+
+Use the [current dated tracker](GIS_DEMO_TRACKER.md) for the Nov 23–29 work and evidence. The earlier schedule below is historical.
 
 ## What the post needs (and does not need)
 

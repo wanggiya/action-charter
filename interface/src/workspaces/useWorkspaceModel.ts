@@ -138,7 +138,7 @@ export function useWorkspaceModel(input: WorkspaceBindings) {
     tools: displayedWorkflow.nodes.filter((node) => node.kind === "tool").length,
   }), [displayedWorkflow.nodes,graphSelection,analyticalRecord]);
  const { nodes, positions:nodePositions, setPositions:setNodePositions, 
-}=useGraphLayout(displayedWorkflow.nodes,graphSelection==="live-plan"?`chat:${currentChatId()??'unsaved'}`:`graph:${displayedWorkflow.id}`,orientation==="horizontal");
+}=useGraphLayout(displayedWorkflow.nodes,graphSelection==="live-plan"?`chat:${currentChatId()??'unsaved'}:${savedPlannerResult?.plan_sha256??'draft'}`:`graph:${displayedWorkflow.id}`,orientation==="horizontal");
  const timelineNodes=graphSelection==='analytical-session'?nodes.filter(n=>n.id.startsWith('analytical_action_')||n.id==='analytical_summary'):nodes;
  const canvasSize = useMemo(() => ({
     width: Math.max(720, Math.ceil(Math.max(...nodes.map((node) => node.x)) + 270)),
@@ -187,8 +187,19 @@ export function useWorkspaceModel(input: WorkspaceBindings) {
     if (!element) return;
     const nextZoom = clamp(Math.min((element.clientWidth - 32) / canvasSize.width, (element.clientHeight - 32) / canvasSize.height), 0.2, 1.1);
     camera.set(nextZoom);
-    requestAnimationFrame(() => element.scrollTo({ left: 0, top: 0, behavior: "smooth" }));
-  }, [canvasSize.height, canvasSize.width]);
+    requestAnimationFrame(() => {
+      const canvas=element.querySelector<HTMLElement>(".canvas");
+      const studio=element.closest("[data-studio-theme]");
+      if (!studio || !canvas || !nodes.length) {
+        element.scrollTo({left:0,top:0,behavior:"smooth"});
+        return;
+      }
+      const middleX=(Math.min(...nodes.map(node=>node.x))+Math.max(...nodes.map(node=>node.x+190)))/2;
+      const middleY=(Math.min(...nodes.map(node=>node.y))+Math.max(...nodes.map(node=>node.y+108)))/2;
+      element.scrollTo({left:middleX*nextZoom+canvas.offsetLeft-element.clientWidth/2,
+        top:middleY*nextZoom+canvas.offsetTop-element.clientHeight/2});
+    });
+  }, [canvasSize.height, canvasSize.width, nodes, camera.set, canvasWindowRef]);
  startupView.current = {workflow,graphSelection,mode};
  const connectionTarget = draft?.nodes.find((node) => node.id === newEdgeTargetId);
  const rightPanelOpen = workflowReviewOpen || executionInventoryOpen || outcomeOpen || runPanelOpen;

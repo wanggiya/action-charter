@@ -3273,7 +3273,7 @@
     }
   },
   "preserved_contracts": {
-    "context/SKILLS_INDEX.yaml": "210da7522a4ceaa0285429f5c0e7d239ce1d6ebed5efd7c43fa9b7e799594190",
+    "context/SKILLS_INDEX.yaml": "b27e6c351bc90897e88456796e639e373c894fb82a2c436cc86a7ec67f083bd8",
     "tests/architecture/r6_schema_exports.json": "39a91dfe59eea3117e2564a895d79d37d23ea342a81be717664535988e84cf25",
     "tests/architecture/r7_cli_contract.json": "1b4e370f01467b49c5ecd181af661a4b8d690b4e749c2205ade68f57e832b2ec",
     "tests/architecture/r8_http_contract.json": "f01aa0d5f201edb663918e9da7daac8a15b362dc5a1c0ecf2d51532430da54ef",

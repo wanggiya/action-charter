@@ -21,6 +21,8 @@ _COLLECTIONS = {
     'capability_attempts': ('sha', ('conversation_id',)),
     'request_diagnostics_v1': ('id', ('conversation_id', 'kind', 'parent_id')),
     'data_cards_v1': ('id', ('conversation_id',)),
+    'protected_group_releases_v1': ('id', ()),
+    'protected_csv_sources_v1': ('id', ()),
 }
 _SETTINGS = {
     'model_selection': ('model', 'TEXT', True),

@@ -37,6 +37,12 @@ def _check(result, root):
         except RecipeDispatchError as error:
             raise InterfaceApiError('Registered operation does not match the trusted dispatcher') from error
         typed = models[step.skill].model_validate(step.arguments)
+        if step.skill == 'turf_analysis':
+            from geoagent_harness.data.spatial.skills.turf_analysis import validate_turf_analysis
+            try:
+                validate_turf_analysis(step.arguments, root)
+            except ValueError as error:
+                raise InterfaceApiError(f'{step.step_id} (turf_analysis): {error}') from error
         if step.skill.startswith('ext_'):
             from geoagent_harness.platform.storage.operation_packages import installed_packages
             from geoagent_harness.contracts.operation_packages import package_sha
@@ -48,7 +54,10 @@ def _check(result, root):
             try:
                 check_task_input(project_root=root, input_path=step.arguments[input_key])
             except IntentError as error:
-                raise InterfaceApiError('Input must be an available regular file under data/input') from error
+                raise InterfaceApiError(
+                    f'{step.step_id} ({step.skill}) field {input_key}: '
+                    'Input must be an available regular file under data/input'
+                ) from error
         if 'target_path' in step.arguments and not step.arguments['target_path'].startswith('data/output/'):
             raise InterfaceApiError('Output paths must remain under data/output')
     if any(step.skill == 'calculate_csv_columns' for step in result.plan.steps):

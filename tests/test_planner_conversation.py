@@ -133,7 +133,7 @@ def test_invalid_path_never_replaces_saved_conversation_plan(project):
 
 def test_invalid_response_can_correct_into_clarification(project):
     client = Client({'message': 'Bad', 'execution_performed': True}, {'message': 'Choose a file first.', 'plan': None})
-    reply = turn(project, client)
+    reply = turn(project, client, "Help me choose a vector inspection")
     assert len(client.requests) == 2
     assert not reply['proposal_changed'] and reply['planner_result'] is None
 
@@ -160,7 +160,7 @@ def test_repeated_schema_deferral_fails_without_replacing_saved_workflow(project
     assert saved['planner_result'] == first['planner_result']
 
 def test_stale_revision_blocks_before_model(project):
-    turn(project, Client({'message': 'Which file?', 'plan': None}))
+    turn(project, Client({'message': 'Ready', 'plan': plan()}))
     client = Client()
     with pytest.raises(InterfaceApiError, match='digest no longer matches'):
         turn(project, client)
@@ -174,7 +174,7 @@ def test_active_turn_blocks_duplicate_and_releases_after_failure(project):
             raise RuntimeError('transport failed')
     with pytest.raises(RuntimeError):
         turn(project, Reentrant())
-    assert turn(project, Client({'message': 'Retry works', 'plan': None}))['revision'] == 1
+    assert turn(project, Client({'message': 'Retry works', 'plan': plan()}))['revision'] == 1
 
 def test_storage_symlinks_and_malicious_identity_rejected(project, tmp_path):
     outside = tmp_path / 'outside'

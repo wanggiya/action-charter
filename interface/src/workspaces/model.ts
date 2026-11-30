@@ -1,6 +1,6 @@
 import { type ResultRecord } from "../components/ResultsWorkspace";
 import { formulaText } from "../components/CalculationEditor";
-import { Bot, Database, FileCheck2, LockKeyhole, Map, ShieldCheck } from "lucide-react";
+import { Bot, Database, FileCheck2, LockKeyhole, FileInput, Wrench, ShieldCheck } from "lucide-react";
 import { operationDependencies, type PinDirection } from "../lib/operation-graph";
 import { skillLabel } from "../lib/skill-labels";
 import { type InspectionRun } from "../lib/interface-api";
@@ -34,7 +34,7 @@ export const demoWorkflow = workflowSchema.parse(workflowFixture);
 
 export const labels: Record<NodeKind, string> = { input: "INPUT", data: "DATA", agent: "AGENT", policy: "CONTROL", approval: "HUMAN GATE", tool: "TOOL", evidence: "EVIDENCE" };
 
-export const icons: Record<NodeKind, typeof Bot> = { input: Map, data: Database, agent: Bot, policy: ShieldCheck, approval: LockKeyhole, tool: Database, evidence: FileCheck2 };
+export const icons: Record<NodeKind, typeof Bot> = { input: FileInput, data: Database, agent: Bot, policy: ShieldCheck, approval: LockKeyhole, tool: Wrench, evidence: FileCheck2 };
 
 export const fallbackCategory: Record<NodeKind, NodeCategory> = { input: "input", data: "input", agent: "planning", policy: "policy", approval: "approval", tool: "tool", evidence: "evidence" };
 
@@ -150,7 +150,7 @@ export const evidencePathParts = (path: string) => {
 export const searchableSkillText = (skill: PlannerSkillCatalog["skills"][number]) =>
   `${skill.id} ${skill.id.replaceAll("_", " ")} ${skill.kind ?? ""} ${skill.access ?? ""}`.toLowerCase();
 
-export const plannerInputPaths = (result: Pick<InterfacePlannerResult, "plan">): string[] => [...new Set(result.plan.steps.flatMap(step => [step.arguments.path, step.arguments.right_path, ...(step.arguments.analysis && typeof step.arguments.analysis === 'object' ? [(step.arguments.analysis as Record<string,unknown>).codebook_path] : [])].filter((path): path is string => typeof path === "string" && path.length > 0).map(plannerInputPath)))];
+export const plannerInputPaths = (result: Pick<InterfacePlannerResult, "plan">): string[] => [...new Set(result.plan.steps.flatMap(step => [step.arguments.path, step.arguments.right_path, step.arguments.mask_path, ...(step.arguments.analysis && typeof step.arguments.analysis === 'object' ? [(step.arguments.analysis as Record<string,unknown>).codebook_path] : [])].filter((path): path is string => typeof path === "string" && path.length > 0).map(plannerInputPath)))];
 
 export const plannerInputPath = (path: string): string => !path.includes("/") && !path.includes("\\") && ![".",".."].includes(path) ? `data/input/${path}` : path;
 
@@ -161,7 +161,7 @@ export const plannerReferenceFacts = (result: Pick<InterfacePlannerResult, "plan
     return path ? [["Source path", path]] : [];
   }
   const step = result.plan.steps.find(item => `planned_${item.step_id}` === id);
-  return step ? Object.entries(step.arguments).filter(([key,value]) => ["path","right_path","source_step","right_step","target_path"].includes(key) && typeof value === "string").map(([key,value]) => [key === "path" ? "Source path" : key.replaceAll("_"," "), ["path","right_path"].includes(key) ? plannerInputPath(String(value)) : String(value)]) : [];
+  return step ? Object.entries(step.arguments).filter(([key,value]) => ["path","right_path","mask_path","source_step","right_step","target_path"].includes(key) && typeof value === "string").map(([key,value]) => [key === "path" ? "Source path" : key.replaceAll("_"," "), ["path","right_path","mask_path"].includes(key) ? plannerInputPath(String(value)) : String(value)]) : [];
 };
 
 export const plannerWorkflow = (result: Pick<InterfacePlannerResult, "plan" | "original_request" | "model">): WorkflowData => {

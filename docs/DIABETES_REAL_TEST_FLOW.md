@@ -359,3 +359,60 @@ model explanation or successful database load is not evidence of those capabilit
 These checks validate supported services and presentation with an operator-authored or
 fixture proposal. They do not certify the installed Ollama model's natural-language
 planning; record that separate frontend run using the exact requests above.
+
+## Phase 2 Studio rehearsal on the full file
+
+Use a fresh local-model Studio chat with Allow writes off and Inspect on send off.
+Review the proposal, then click Execute and open Results → Report.
+
+> Inspect test/diabetic_data.csv read-only. Profile all encounters. Report
+> encounter_id uniqueness, distinct and repeated patient_nbr, whole-row
+> duplicates, and counts of the literal ? marker for race, weight, payer_code
+> and medical_specialty. Suggest fields for a readmission analysis. Keep
+> this step descriptive.
+
+The local file was checked independently with Python CSV and its identifier
+counts matched the application reader. Check that the report identifies
+encounter grain and distinguishes repeated patient IDs from excess encounters.
+
+| Check | Expected on the current fixture |
+|---|---:|
+| Encounters and columns | 101,766 and 50 |
+| Distinct encounter IDs | 101,766 |
+| Distinct patient IDs | 71,518 |
+| Patient IDs appearing more than once | 16,773 |
+| Encounters after each patient's first occurrence | 30,248 |
+| Exact excess duplicate rows | 0 |
+| Literal ? in race / weight / payer_code / medical_specialty | 2,273 / 98,569 / 40,256 / 49,949 |
+
+A subsequent rehearsal can compare readmission-category counts and percentages
+by age band. Check that denominators are encounters, percentages within each
+age band sum to about 100% after rounding, and totals reconcile across bands.
+The formal inference test still needs an explicit question and a method that
+handles repeated patients. Keep the rehearsal private until small-cell
+suppression is verified across shared outputs.
+
+For a separate inference check, request read-only linear regression with
+`time_in_hospital` as the outcome, `num_lab_procedures` as the predictor, and
+cluster covariance by `patient_nbr`. The bounded worker completed this
+specification on 101,766 encounters in 71,518 clusters. Check Results →
+Statistics → Regression for the coefficient, clustered standard error,
+confidence interval and P-value. The tested P-values rounded to zero in the
+numeric backend. This case measures an association with length of stay.
+
+The Planner constrains the explicit wording “Use time_in_hospital as the outcome
+and num_lab_procedures as the predictor. Use cluster-robust standard errors with
+patient_nbr as the cluster column.” The same fields are checked after model
+generation. Confirm these arguments in the saved plan before executing.
+
+A completed Studio inspection previously exceeded the generic outcome-size cap
+and retained only a truncation marker. Completed CSV scans now have a bounded
+128 KB budget in the response projection and the durable step record. Results
+and reports explain when details were discarded from an older run. Rerun the
+read-only inspection to verify the full report after updating the launcher.
+
+For field discovery with the codebook and no supplied column names, use
+`Inspect the full test/diabetic_data.csv using test/IDS_mapping.csv. Recommend fields and a descriptive analysis. No writes.`
+This prepares one read-only profile. The inspector derives field recommendations
+from observed columns. The codebook supplies definitions only for the fields it
+covers.

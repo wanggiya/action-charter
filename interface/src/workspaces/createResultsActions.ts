@@ -1,8 +1,7 @@
 import type { ResultViewSpec } from "../lib/result-exploration";
 import { currentChatId, matchesPlanRun } from "../lib/use-plan-run";
 import { startWorkflowRun, runActive, runs as workflowRuns, runSchema, type WorkflowRun } from "../lib/workflow-tools";
-import { parseWorkflowExecution } from "../lib/interface-api";
-import { prepareCurrentWorkflow, authorizeCurrentWorkflow, executeCurrentWorkflow, type InspectionRun } from "../lib/interface-api";
+import { parseWorkflowExecution, prepareCurrentWorkflow, authorizeCurrentWorkflow, executeCurrentWorkflow, type InspectionRun } from "../lib/interface-api";
 import { loadSavedPlans, loadSavedRecipes, type RecipeExecutionResult } from "../lib/interface-api";
 import type {ActionContext} from './action-contracts';
 
@@ -16,7 +15,7 @@ export function createResultsActions(context: ActionContext) {
   setInspectionHistorySelection, setExecutionResult, setWorkflowRun, setOutcomeSelection, editBusy, 
   executionStartRef, 
 }=context;
-const openChatWorkflowHistory=()=>{if(taskTransitionBusy||editedPlan||mode==='proposal')return;setTextPlannerOpen(true);setIntentOpen(false);if(window.innerWidth<850)setOutcomeOpen(false);window.dispatchEvent(new Event('actioncharter:open-chat-history'));};
+const openChatWorkflowHistory=()=>{if(taskTransitionBusy||editedPlan||mode==='proposal')return;setTextPlannerOpen(true);setIntentOpen(false);setOutcomeOpen(false);window.dispatchEvent(new Event('actioncharter:open-chat-history'));};
 
 const openRecords = async () => {
     setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setOutcomeOpen(false);
@@ -55,9 +54,33 @@ const authorizeReviewedWorkflow = async (approver: string, reason: string) => {
     finally { setWorkflowBusy(false); }
   };
 
+const openFinishedRun = (run: WorkflowRun, expectedPlan: string, chat: string | null) => {
+    if (executionScopeRef.current.edited || executionScopeRef.current.sha !== expectedPlan ||
+        currentChatId() !== chat || run.plan_sha256 !== expectedPlan) return;
+    if (run.result != null) {
+      try {
+        const result=parseWorkflowExecution(run.result);
+        if ('run_id' in result) setCurrentInspection(result);
+        else setExecutionResult(result);
+      } catch {
+        // The durable step records remain available when the optional envelope cannot be decoded.
+      }
+    }
+    recordedPlan.select(run);
+    setInspectionHistorySelection(matchesPlanRun(run,expectedPlan,chat)?null:run);
+    setWorkflowReviewOpen(false);setExecutionInventoryOpen(false);setRunPanelOpen(false);
+    setOutcomeSelection(run.status === "completed" ? {view:"Report"} : {view:"Checks",step:run.failed_step_id??undefined});
+    setOutcomeOpen(true);
+    setWorkflowNotice("");setWorkflowOutcomeNotice("");
+  };
+
 const executeReviewedWorkflow = async (review=workflowReview, authorization=workflowAuthorization) => {
     if (!review || workflowBusy || editedPlan || review.plan_sha256 !== executionScopeRef.current.sha || executionScopeRef.current.edited) return;
     if (review.approval_required_step_ids.length && authorization?.review_sha256 !== review.review_sha256) { setAuthorizationFocus(true); setWorkflowNotice("Authorize the highlighted operations before execution."); return; }
+    setOutcomeOpen(false);
+    setTextPlannerOpen(false);
+    setIntentOpen(false);
+    setInspectionHistorySelection(null);
     recordedPlan.select(null);
     setDirectExportRun(null);
     const executingChat=currentChatId();
@@ -82,24 +105,18 @@ const executeReviewedWorkflow = async (review=workflowReview, authorization=work
           run = runSchema.parse(await workflowRuns({action:"read",run_id:run.run_id}));
           setWorkflowRun(run);
         }
-        if (run.status !== "completed" && run.status !== "validation_failed") {
-          setRunPanelOpen(true); setWorkflowReviewOpen(false); setOutcomeOpen(false);
-          throw new Error(run.finding ?? "Workflow stopped. Inspect run history before recovery.");
-        }
-        if (run.result == null) {
-          setRunPanelOpen(true); setWorkflowReviewOpen(false); setOutcomeOpen(false);
-          setWorkflowNotice("Run finished. The full result exceeds the interface budget; inspect per-step previews and durable evidence in workflow runs.");
-          return;
-        }
-        result = parseWorkflowExecution(run.result);
+        // Large durable outcomes can omit the duplicate execution envelope.
+        // The recorded operation results still drive Results, including maps.
+        openFinishedRun(run,review.plan_sha256,executingChat);
+        return;
       }
       if ("run_id" in result) {
         setCurrentInspection(result); setExecutionResult(null);
         if (result.workflow_kind === "snakemake_export") setWorkflow((current) => ({ ...current, nodes: current.nodes.map((node) => { const step = result.step_results.find((item) => `planned_${item.step_id}` === node.id); return step ? { ...node, status: "complete", subtitle: step.status.replaceAll("_", " "), performedBy: step.status === "reused_completed" ? "Recorded source run" : "Governed export service", evidence: result.run_id } : node; }) }));
       }
       else { setExecutionResult(result); setCurrentInspection(null); setInspectionHistorySelection(null); }
-      setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setInspectionHistorySelection(null); setOutcomeSelection({view:"Overview"}); setOutcomeOpen(true); setWorkflowNotice("");
-    } catch (e) { const message = e instanceof Error ? e.message : "Workflow execution failed. Inspect history before retrying."; setWorkflowNotice(message); setWorkflowOutcomeNotice(message); setWorkflowAuthorization(null); }
+      setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setInspectionHistorySelection(null); setOutcomeSelection({view:"Report"}); setOutcomeOpen(true); setWorkflowNotice("");
+    } catch (e) { const message = e instanceof Error ? e.message : "Workflow execution failed. Inspect history before retrying."; setWorkflowNotice(message); setWorkflowOutcomeNotice(message); setWorkflowAuthorization(null); if(currentChatId()===executingChat && executionScopeRef.current.sha===review.plan_sha256)setOutcomeOpen(true); }
     finally { setWorkflowBusy(false); }
   };
 
@@ -142,15 +159,7 @@ const acceptSubmittedInspection = async (initial:WorkflowRun) => {
         }
       }
       if(!matches())return;
-      if(run.status!=='completed'||run.result==null){
-        setRunPanelOpen(true);setWorkflowReviewOpen(false);setOutcomeOpen(false);
-        setWorkflowNotice(run.finding??'Inspection stopped. Inspect the recorded run; nothing was retried.');return;
-      }
-      const result=parseWorkflowExecution(run.result);
-      if('run_id' in result){setCurrentInspection(result);setExecutionResult(null);}
-      else{setExecutionResult(result);setCurrentInspection(null);}
-      setWorkflowReviewOpen(false);setExecutionInventoryOpen(false);setRunPanelOpen(false);
-      setOutcomeSelection({view:'Overview'});setOutcomeOpen(true);setWorkflowNotice('');setWorkflowOutcomeNotice('');
+      openFinishedRun(run,initial.plan_sha256,chat);
     }catch(e){setWorkflowNotice(e instanceof Error?e.message:'Inspection status unavailable. Check Execution History; nothing was retried.');throw e;}
     finally{setWorkflowBusy(false);}
   };

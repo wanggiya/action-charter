@@ -170,3 +170,31 @@ def test_planner_binds_explicit_sheet_and_repairs_provider_omission(project):
     assert requested_source_options('Use source_options.header_row=2.')=={'header_row':2}
     assert requested_source_options('Use source_options.cell_range="B3:E8".')=={'cell_range':'B3:E8'}
     with pytest.raises(ValueError):AnalysisOptions(source_options={'header_row':2,'cell_range':'B3:E8'})
+
+
+def test_worksheet_switch_discovers_fields_without_retaining_prior_arguments(project):
+    from openpyxl import Workbook
+    from geoagent_harness.task_actions.conversation import TurnRequest, conversation_turn
+
+    book = Workbook()
+    book.active.title = 'Sales'
+    book.active.append(['order_id', 'region'])
+    book.active.append(['S1', 'North'])
+    depots = book.create_sheet('Depots')
+    depots.append(['depot_id', 'capacity'])
+    depots.append(['D1', 100])
+    book.save(project / 'data/input/book.xlsx')
+
+    class NoModel:
+        def complete(self, request):
+            pytest.fail('Explicit worksheet inspection does not need a model')
+
+    for revision, sheet in enumerate(('Sales', 'Depots')):
+        result = conversation_turn(TurnRequest(
+            action='turn', conversation_id='b' * 32, expected_revision=revision,
+            message=f'Inspect book.xlsx, worksheet {sheet}. No writes.',
+        ), project_root=project, model_client=NoModel())
+        assert result['planner_result']['plan']['steps'][0]['arguments'] == {
+            'path': 'data/input/book.xlsx', 'analysis': {'source_options': {'sheet': sheet}},
+        }
+        assert not result['execution_performed']

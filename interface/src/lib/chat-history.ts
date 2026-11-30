@@ -3,7 +3,7 @@ import {plannerResultSchema} from './interface-api';
 import {analyticalSessionSchema} from './analytical-session';
 import {conversationSchema} from './planner-conversation';
 import {runSchema} from './workflow-tools';
-export const historyEntrySchema=z.object({id:z.string(),kind:z.string(),revision:z.number().nullable(),summary:z.string(),recorded_at:z.string().optional()}).passthrough();
+export const historyEntrySchema=z.object({id:z.string(),kind:z.string(),revision:z.number().nullable(),summary:z.string(),recorded_at:z.string().optional(),plan_sha256:z.string().nullish()}).passthrough();
 export const historyRecordSchema=z.object({entry:historyEntrySchema,planner_result:plannerResultSchema.nullable(),analytical_session:analyticalSessionSchema.nullable(),view:z.record(z.unknown()).nullable(),run:runSchema.nullable(),execution_performed:z.literal(false),approval_performed:z.literal(false)});
 export type HistoryRecord=z.infer<typeof historyRecordSchema>;
 export async function chatHistory(id:string,action:'list'|'read'|'continue'='list',entryId?:string,revision?:number){

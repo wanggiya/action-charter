@@ -26,7 +26,8 @@ def inspection_result() -> AuthoritativeReleaseInspectionResult:
     )
 
 
-def test_cli_inspects_release(monkeypatch) -> None:
+def test_cli_inspects_release(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
     def inspect(manifest_file, **kwargs):
         assert str(manifest_file) == "release/RELEASE.json"
         assert str(kwargs["release_root"]) == "releases"

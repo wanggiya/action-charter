@@ -66,10 +66,20 @@ def require_source_options(schema,options):
     return result
 
 
-def require_statistical_arguments(schema,arguments,source=None):
+def require_statistical_arguments(schema,arguments,source=None,*,allow_missing_markers=True):
     result=deepcopy(schema);spec=result['$defs'].get('operation_inspect_csv_StatisticsSpec')
     if not spec:return result
+    if not allow_missing_markers:
+        analysis = result['$defs']['operation_inspect_csv_AnalysisOptions']
+        analysis['properties'].pop('missing_values', None)
     for key,value in arguments.items():
+        if key == 'regression' and isinstance(value, dict):
+            regression = result['$defs'].get('operation_inspect_csv_RegressionSpec')
+            if regression:
+                for name, item in value.items():
+                    regression['properties'][name] = {'const': item}
+                regression['required'] = list(dict.fromkeys([*regression.get('required', []), *value]))
+            continue
         kind='array' if isinstance(value,list) else 'integer' if isinstance(value,int) else 'null' if value is None else 'string'
         spec['properties'][key]={'type':kind,'const':value}
         spec['required']=list(dict.fromkeys([*spec.get('required',[]),key]))

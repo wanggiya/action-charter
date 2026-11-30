@@ -99,7 +99,18 @@ PY
 
 api_source="$(PYTHONPATH="$project_root/src" "$python_path" -c 'import geoagent_harness.apps.http.server as server; print(server.__file__)')"
 status "project: $project_root"
-workspace_state="$(PYTHONPATH="$project_root/src" "$python_path" -c 'from pathlib import Path; from geoagent_harness.platform.workspace import WorkspaceLayout; import sys; print(WorkspaceLayout.load(Path(sys.argv[1])).state_root)' "$project_root")"
+workspace_state="$(PYTHONPATH="$project_root/src" "$python_path" - "$project_root" <<'PY'
+from pathlib import Path
+import sys
+
+from geoagent_harness.platform.workspace import WorkspaceError, WorkspaceLayout
+
+try:
+    print(WorkspaceLayout.load(Path(sys.argv[1])).state_root)
+except WorkspaceError as error:
+    raise SystemExit(f"Error: {error}") from None
+PY
+)"
 status "workspace state: $workspace_state"
 status "interface API source: $api_source"
 status "Node.js: $(node --version); Python: $($python_path --version 2>&1)"

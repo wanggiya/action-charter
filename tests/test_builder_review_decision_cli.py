@@ -36,8 +36,9 @@ def persisted_result(
 
 
 def test_cli_records_approved_decision(
-    monkeypatch,
+    monkeypatch, tmp_path,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     sentinel_decision = object()
 
     def create(**kwargs):

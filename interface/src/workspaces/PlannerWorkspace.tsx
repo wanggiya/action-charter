@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { TextPlanner } from "../components/TextPlanner";
 import { IntentWorkbench } from "../components/IntentWorkbench";
 import { loadSavedPlans } from "../lib/interface-api";
@@ -19,6 +20,15 @@ export function PlannerWorkspace() {
   textPlannerOpen, setTextPlannerOpen, setSavedPlanInventory, setIntentOpen, setPlannerOpen, intentOpen, 
   setJourneyStage, 
 }=useWorkspace();
+ useEffect(()=>{
+  function openPlannerForDraft(){
+   setOutcomeOpen(false);
+   setIntentOpen(false);
+   setTextPlannerOpen(true);
+  }
+  window.addEventListener('actioncharter:planner-compose-message',openPlannerForDraft);
+  return ()=>window.removeEventListener('actioncharter:planner-compose-message',openPlannerForDraft);
+ },[setOutcomeOpen,setIntentOpen,setTextPlannerOpen]);
  return <><TextPlanner onConversationChange={setConversationId} onHistoryCurrent={returnFromHistory} onHistoryOpen={item=>{
         if(graphSelection!=='chat-history')historyReturnRef.current=graphSelection;
         setHistoricalRecord(item);setGraphSelection('chat-history');setOutcomeOpen(Boolean(item.run||item.analytical_session&&['analysis','view'].includes(item.entry.kind)));setWorkflowReviewOpen(false);setExecutionInventoryOpen(false);setRunPanelOpen(false);setInspectorClosed(false);setSelectedId(item.analytical_session&&['analysis','view'].includes(item.entry.kind)?'analytical_summary':'planned_planner');
