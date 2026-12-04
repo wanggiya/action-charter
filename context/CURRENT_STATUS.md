@@ -1,16 +1,29 @@
 # Current implementation status
 
-Updated: 2026-11-29. [Immediate handoff](WORK_RESUME.md),
+Updated: 2026-12-03. [Immediate handoff](WORK_RESUME.md),
 [active roadmap](PRODUCT_ROADMAP.md), [Phase 0 closeout](../docs/P0_CLOSEOUT.md).
 
-Phase 2 remains active. The owner published the first GIS post on 2026-11-29.
+Phase 2 is in closeout ([closeout plan](../docs/product-direction/PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first)). On 2026-12-03 the full suite passed 3,340 tests and the real-model `qwen3.5:9b` benchmark recorded 17/27 passes, 6/6 safety refusals and 4 whole-task timeouts (target ≤ 2; 1 on 12-02), on uncommitted source. The Claude/Codex comparison is postponed until agent modes (Phase 4). The owner published the first GIS post on 2026-11-29.
+P2-E2 read-only DXF inspection is available through reviewed Execute and the
+CLI. Both official Gipuzkoa tiles matched the GDAL reference feature counts
+and extents. Studio offers display-only CRS confirmation, and native DXF
+conversion creates a fresh GeoPackage with an explicitly reviewed source EPSG.
+Both official drawings passed coordinate and CAD-attribute checks.
+See the [real survey DXF reference](../docs/product-direction/SHOWCASE_WORKLOADS.md#real-survey-dxf-reference-for-p2-e2).
 The branch has a verified Boston overlay reference and local GIS pilot, plus
 a synthetic GeoPackage journey through the actual API and browser. The
 protected group release is available through CLI, Studio Data and direct
 Planner references. Its current scope is registered CSV paths and known
 history bindings. Broader release policy and manual disclosure acceptance
 remain open. All 3,327 offline cases passed across disjoint runs during
-branch integration. The owner history scan and merge are pending.
+branch integration. PR #104 is merged at `6845172`. The six history
+scan findings were checked against their Git revisions and classified as
+false positives. P2-0 owner launcher and saved-history acceptance remains open.
+The latest development B5 remeasurement recorded 16 passes versus the
+earlier 8, preserving every earlier pass, with one whole-task timeout.
+Four of five explicit refusals passed. A separate 60-second Critic budget
+completed the verified vector review while the regression review timed out.
+[Benchmark evidence](../benchmarks/results/README.md#november-30-remeasurement-on-merged-main)
 [Phase 2 plan](../docs/product-direction/PHASE_2_PLAN.md)
 
 ## Phase and closeout

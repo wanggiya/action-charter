@@ -81,6 +81,14 @@ class PlannerPolicyError(ValueError):
     """Raised when a model-generated plan violates policy."""
 
 
+class ExplicitRequestRefusal(PlannerPolicyError):
+    """An explicit request conflicts with a registered capability boundary."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def _argument_keys(value: object) -> set[str]:
     keys: set[str] = set()
 
@@ -207,6 +215,15 @@ def validate_plan_policy(
                 f"{step.skill} is missing required "
                 f"arguments: {names}"
             )
+
+        if step.skill == 'convert_vector' and (
+            'source_epsg' in step.arguments or str(step.arguments.get('path', '')).lower().endswith('.dxf')
+        ):
+            from geoagent_harness.contracts.recipes import ConvertVectorRecipeArguments
+            try:
+                ConvertVectorRecipeArguments.model_validate(step.arguments)
+            except ValueError as error:
+                raise PlannerPolicyError('DXF conversion requires an explicit integer source EPSG and a GeoPackage output') from error
 
         if step.skill == 'reproject_vector':
             from geoagent_harness.contracts.recipes import ReprojectVectorRecipeArguments

@@ -10,8 +10,8 @@ def input_references(message, root):
     """Explicit mentions only; existence checks, never content reads or listing."""
     import re
     from geoagent_harness.contracts.paths import relative_path
-    from geoagent_harness.contracts.table_sources import TABLE_SUFFIXES
-    extensions = '|'.join(re.escape(suffix[1:]) for suffix in (*TABLE_SUFFIXES, '.geojson', '.gpkg', '.shp', '.tiff', '.tif'))
+    from geoagent_harness.contracts.inspection_formats import INSPECTOR_SUFFIXES
+    extensions = '|'.join(re.escape(suffix[1:]) for formats in INSPECTOR_SUFFIXES.values() for suffix in formats)
     pattern = r'(?<![\w/])(?:data/input/)?[A-Za-z0-9_./-]+\.(?:' + extensions + r')(?:\.[A-Za-z0-9_-]+)*\b'
     existing, missing = [], []
     unsafe = False

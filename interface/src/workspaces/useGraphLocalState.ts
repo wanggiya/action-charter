@@ -38,7 +38,7 @@ export function useGraphLocalState(shared: WorkspaceState) {
   const [connectionDrag, setConnectionDrag] = useState<ConnectionDrag | null>(null);
   const [templateTopologyBaseline, setTemplateTopologyBaseline] = useState<string | null>(null);
   const [loadedTemplateId, setLoadedTemplateId] = useState<string | null>(null);
-  const historyReturnRef=useRef('default');
+  const historyReturnRef=useRef({graph:'default',selected:'',inspectorClosed:false});
   const graphScopeEpoch=useRef(0);
   const [zoom, setZoom] = useState(0.82);
   const [orientation, setOrientation] = useState<Orientation>(() => window.matchMedia("(max-width: 680px)").matches ? "vertical" : "horizontal");

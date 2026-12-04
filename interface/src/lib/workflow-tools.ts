@@ -27,3 +27,62 @@ export function recordedDuration(start: string | null | undefined, end: string |
   const seconds = (Date.parse(end) - Date.parse(start)) / 1000;
   return Number.isFinite(seconds) && seconds >= 0 ? `${seconds.toFixed(1)} s` : null;
 }
+
+export function workflowProgressPending(run: WorkflowRun | null) {
+  return Boolean(run && (runActive(run) || run.successful_recipe?.status === 'pending' ||
+    ['queued', 'running'].includes(run.critic_review?.status ?? '')));
+}
+
+/** Stream change notifications. Each change reads the existing governed run view. */
+export function watchWorkflowRun(runId: string, onRun: (run: WorkflowRun) => boolean, onError: (error: unknown) => void) {
+  const stream = new EventSource(`/api/v1/workflow/progress/${runId}`);
+  let active = true;
+  let reading = false;
+  let changed = false;
+  let polling = false;
+  let timer: ReturnType<typeof setTimeout>;
+  const close = () => {active = false; stream.close(); clearTimeout(timer);};
+  async function refresh() {
+    if (!active) return;
+    if (reading) {changed = true; return;}
+    reading = true;
+    changed = false;
+    try {
+      const run = runSchema.parse(await runs({action: 'read', run_id: runId}));
+      if (!active) return;
+      if (run.run_id !== runId) throw new Error('Workflow progress identity mismatch');
+      if (!onRun(run)) close();
+    } catch (error) {
+      if (active) {close(); onError(error);}
+    } finally {
+      reading = false;
+      if (active && polling) timer = setTimeout(refresh, 700);
+      else if (active && changed) void refresh();
+    }
+  }
+  stream.onmessage = event => {
+    try {
+      if (JSON.parse(event.data)?.stage === 'updated') void refresh();
+    } catch {
+      // Ignore malformed progress frames.
+    }
+  };
+  stream.onerror = () => {
+    if (!active || polling) return;
+    stream.close();
+    polling = true;
+    void refresh();
+  };
+  return close;
+}
+
+export function waitForWorkflowStop(initial: WorkflowRun, onProgress: (run: WorkflowRun) => boolean) {
+  if (!runActive(initial)) return Promise.resolve(initial);
+  return new Promise<WorkflowRun>((resolve, reject) => {
+    watchWorkflowRun(initial.run_id, run => {
+      if (onProgress(run) && runActive(run)) return true;
+      resolve(run);
+      return false;
+    }, reject);
+  });
+}

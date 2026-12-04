@@ -31,6 +31,7 @@ def post_1_view(self, route_context, payload):
 def post_protected_release(self, route_context, payload):
     from pydantic import BaseModel, ConfigDict, Field
 
+    from geoagent_harness.data.tabular.suppression import group_release_markdown
     from geoagent_harness.task_actions.protected_releases import read_release
 
     class ProtectedReleaseRequest(BaseModel):
@@ -39,4 +40,5 @@ def post_protected_release(self, route_context, payload):
 
     request = ProtectedReleaseRequest.model_validate(payload)
     value = read_release(route_context.project_root, request.source_sha256, verified_only=True)
-    return {'release': value, 'execution_performed': False, 'approval_performed': False}
+    return {'release': value, 'report_markdown': group_release_markdown(value),
+            'execution_performed': False, 'approval_performed': False}

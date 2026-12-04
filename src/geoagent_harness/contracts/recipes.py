@@ -206,7 +206,7 @@ class ConvertRasterRecipeArguments(BaseModel):
         "cubic",
     ] = "nearest"
 
-class ConvertVectorRecipeArguments(BaseModel):
+class _VectorFileArguments(BaseModel):
     """Allowlisted recipe arguments for vector conversion."""
 
     model_config = ConfigDict(extra="forbid")
@@ -218,7 +218,22 @@ class ConvertVectorRecipeArguments(BaseModel):
     target_layer: str | None = None
 
 
-class ReprojectVectorRecipeArguments(ConvertVectorRecipeArguments):
+class ConvertVectorRecipeArguments(_VectorFileArguments):
+    """Allowlisted recipe arguments for vector conversion."""
+
+    source_epsg: int | None = Field(default=None, strict=True, ge=1, le=999999999)
+
+    @model_validator(mode="after")
+    def explicit_dxf_crs(self):
+        if self.path.lower().endswith(".dxf"):
+            if self.source_epsg is None or not self.target_path.lower().endswith(".gpkg"):
+                raise ValueError("DXF conversion requires an explicit source EPSG and a GeoPackage output")
+        elif self.source_epsg is not None:
+            raise ValueError("Explicit source EPSG is supported for DXF to GeoPackage only")
+        return self
+
+
+class ReprojectVectorRecipeArguments(_VectorFileArguments):
     target_path: str = Field(min_length=1, pattern=r"(?i)\.gpkg$")
     target_epsg: int = Field(strict=True, ge=1, le=999999999)
 

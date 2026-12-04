@@ -7,9 +7,11 @@ This is the frontend developer guide. For product capabilities and one-command s
 With the normal ActionCharter launcher running, open
 `http://127.0.0.1:5173/?ui=studio` for the proposed demo presentation. The
 left rail uses the Governed Flow icon and links to Ask, Data, Plan & approve,
-Results, Evidence, and Settings. Ask places input references and recorded Data
+Results, the Run history shield, and Settings. Open a saved run from the shield to
+see its results and checks. Use Flow graph to inspect that run’s recorded
+operations, and Return to current workflow to leave the saved view. Ask places input references and recorded Data
 Cards beside the chat. Data opens a searchable list of the sources logged in execution history. Plan presents the operation sequence and the exact
-review, with graph editing available in the plan view. Exposure results pair
+review, with graph editing available in the plan view. Studio opens graphs at a readable zoom. Use Fit entire graph for the overview. Exposure results pair
 the saved map with district rankings and the downloadable report. Use the
 header to switch light and dark. Both presentations share chats, validation,
 authorization, and run history. The base URL opens the standard frontend.

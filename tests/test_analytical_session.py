@@ -217,3 +217,37 @@ def test_explicit_grouped_nonmissing_counts_keep_legacy_contract(data):
     observed=result['observations'][-1]['result']
     assert sum(g['stay_count'] for g in observed['groups'])==3
     assert 'dataset_profile' not in observed  # specialized request is not silently broadened/dropped
+
+
+def test_recorded_full_file_guidance_skips_model_assessment_and_checks_hash(data):
+    import hashlib
+
+    path = 'data/input/test/visits.csv'
+    guidance = {
+        'source': path, 'source_sha256': hashlib.sha256((data / path).read_bytes()).hexdigest(),
+        'source_rows': 3, 'matching_rows': 3, 'field_evidence': [{'name': 'stay', 'role': 'numerical'}],
+        'analysis_opportunities': [],
+    }
+    message = f'Explore {path} using the recorded inspection. Choose a descriptive analysis. No writes.'
+    client = Client({'group_by': [], 'numeric_columns': ['stay'], 'distinct_columns': []}, {'action': 'answer', 'message': 'Mean stay is 4.'})
+    result = run_session(data, message, 'test', model_client=client, recorded_guidance=[guidance])
+    assert result['status'] == 'completed'
+    assert result['model_calls'] == 2
+    assert [row['tool'] for row in result['journal']] == ['discover_inputs', 'assess_table', 'profile_table']
+    schema = client.requests[0].response_schema
+    assert set(schema['properties']) == {'group_by', 'numeric_columns', 'distinct_columns'}
+    assert all(field['maxItems'] == 2 for field in schema['properties'].values())
+    assert 'patient_nbr' not in schema['properties']['group_by']['items']['enum']
+    assert 'patient_nbr' in schema['properties']['distinct_columns']['items']['enum']
+    evidence = client.requests[1].messages[-1].content
+    assert 'dataset_profile' not in evidence and 'candidate_fields' not in evidence
+    invalid = {'group_by': [], 'numeric_columns': ['stay', 'age', 'patient_nbr'], 'distinct_columns': []}
+    blocked = run_session(data, message, 'test', model_client=Client(invalid, invalid), recorded_guidance=[guidance])
+    assert blocked['failure_code'] == 'analytical_invalid_selection'
+    assert blocked['model_calls'] == 2
+    assert not any(row['tool'] == 'profile_table' for row in blocked['journal'])
+    (data / path).write_text('patient_nbr,age,stay\np003,older,9\n')
+    client = Client({'group_by': [], 'numeric_columns': ['stay'], 'distinct_columns': []}, {'action': 'answer', 'message': 'The source changed.'})
+    changed = run_session(data, message, 'test', model_client=client, recorded_guidance=[guidance])
+    assert changed['status'] == 'partial'
+    assert any('Source changed' in row['result'].get('error', '') for row in changed['observations'])

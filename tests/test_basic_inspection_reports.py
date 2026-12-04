@@ -26,6 +26,18 @@ def record(result):
         'steps': [{'step_id': 'step_1', 'skill_id': 'inspect_csv', 'status': 'completed', 'outcome': result}]}
 
 
+def test_saved_dxf_report_includes_inspection_facts_without_inventing_crs():
+    saved = record({'source': 'data/input/survey.dxf', 'driver': 'DXF', 'cad_layer_count': 1,
+                    'cad_layer_counts': {'roads': 42},
+                    'layers': [{'feature_count': 42, 'geometry_type': 'LineString', 'crs': None}]})
+    saved['steps'][0]['skill_id'] = 'inspect_vector'
+    report = handoff(saved)['analytical_markdown']
+    assert 'CAD survey inspection' in report
+    assert '| roads | 42 |' in report
+    assert 'Unconfirmed' in report
+    assert 'No source-backed CRS recommendation was recorded' in report
+
+
 def test_plain_inspection_collects_complete_quality_and_mean_without_semantic_coercion(source):
     result = inspect(source, 'facts.csv', preview_rows=1)
     profile = result['basic_profile']
@@ -180,3 +192,14 @@ def test_completed_csv_keeps_wide_report_evidence():
     omitted = _bounded_outcome({**outcome, 'extra': 'x' * 128_000})
     assert omitted['projection_truncated']
     assert 'Result details unavailable' in handoff(record(omitted))['analytical_markdown']
+
+
+def test_handoff_recovers_standalone_statistics_for_a_saved_coverage_only_report(source):
+    result = inspect(source, 'facts.csv')
+    result['readiness_assessment'] = {'report_markdown': '# Coverage\n\nInferential P-values: Calculated.\n'}
+    result.setdefault('table_analysis', {})['statistics'] = {
+        'report_markdown': '## Linear regression\n\n| Term | P-value |\n| --- | --- |\n| x | 0.01729237 |\n',
+        'regression': {'coefficients': [{'p_value': 0.01729237}]},
+    }
+    markdown = handoff(record(result))['analytical_markdown']
+    assert markdown.count('0.01729237') == 1

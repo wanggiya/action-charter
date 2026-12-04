@@ -100,6 +100,8 @@ The [spatial suite design](GIS_SUITE_DESIGN.md) records the 40-slot allocation a
 Owner decisions 2026-11-23 ([platform direction](PLATFORM_DIRECTION.md)); these replace
 "Vultr and external API execution are deferred" above.
 
+> **Postponed 2026-12-03 (owner):** X1, X2 and the wider 40-task comparison wait until agent modes (Phase 4) are ready ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)). Existing X2 scorers stay as they are.
+
 | Task | Work | Acceptance |
 |---|---|---|
 | **X1** | Claude and/or OpenAI API models through provider profiles (OpenAI directly; Claude via the LiteLLM gateway). One vendor at a time by default to save cost | Spending cap agreed first; synthetic fixtures only (egress gate refuses others with zero upstream requests); tokens/cost recorded; no key in logs |

@@ -15,6 +15,7 @@ import {useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
 import {StudioExposureResult} from './StudioExposureResult';
 import {ExposureMapView} from './ExposureMapView';
+import {SurveyMap} from './SurveyMap';
 import {z} from 'zod';
 import type {WorkflowRun} from '../lib/workflow-tools';
 import {runs} from '../lib/workflow-tools';
@@ -25,6 +26,7 @@ import {OperationFlow} from './OperationFlow';
 import {downloadBlob} from '../lib/report-document';
 import {CalculationSummary} from './CalculationEditor';
 import {CriticOutcome} from './CriticOutcome';
+import {RunTimeline} from './RunTimeline';
 import {ResultTable,emptyTableView} from './ResultTable';
 import {VerifiedResultExplorer} from './VerifiedResultExplorer';
 import {exploreResult,defaultExplorationQuery,type ExplorationResult,type ExplorationQuery,type ChartAnalysisSpec,type ResultViewSpec} from '../lib/result-exploration';
@@ -54,6 +56,10 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
   useEffect(()=>{bodyRef.current?.scrollTo(0,0);},[view]);
   const step=record.steps.find(s=>s.step_id===stepId)!;
   const outcome=object(step.outcome),spatial=object(spatialView?.kind==='vector'?spatialView.spatial_preview:outcome.spatial_preview);
+  const cadOutput=step.skill_id==='convert_vector'&&step.status==='validated_success'&&
+    outcome.source_driver==='DXF'&&typeof outcome.target==='string' ? outcome.target : undefined;
+  const cadInspection=outcome.driver==='DXF'||Boolean(cadOutput);
+  const cadCrs=object(outcome.cad_crs_recommendation);
   const [interactiveAnalysis,setInteractiveAnalysis]=useState<TableAnalysis|null>(null);
   const recordedAnalysis=parseAnalysis(outcome.table_analysis);
   const analytical=interactiveAnalysis??recordedAnalysis;
@@ -135,6 +141,8 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
           !recordedAnalysis?.statistics?.regression&&!recordedAnalysis?.statistics?.correlations?.length&&
           <p className="result-notice">No inferential P-values were recorded. Use the field suggestions below to choose a question and request a correlation or regression explicitly.</p>}
         {view==='Report'&&recordedAnalysis?.statistics&&<button type="button" onClick={()=>setView('Statistics')}>Open statistical results</button>}
+        {cadOutput&&(view==='Report'||view==='Overview')&&
+          <button type="button" onClick={()=>setView('Map')}>View converted map</button>}
         {view==='Overview'&&<DataCard value={outcome.data_card}/>}
         {view==='Overview'&&step.skill_id==='turf_analysis'&&Object.hasOwn(outcome,'result')&&
           <section aria-label="Turf result"><h4>{String(outcome.operation)} · Turf {String(outcome.turf_version)}</h4>
@@ -144,12 +152,17 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
             )}>Download result JSON</button>
           </section>}
         {analytical&&view==='Overview'&&<AnalyticalProfile analysis={analytical} onTable={()=>setView('Table')}/>}
+        {analytical&&completed&&view==='Overview'&&<button type="button" onClick={()=>setView('Chart')}>View profile chart</button>}
         {!completed&&<p role="status">This operation has no completed result. Any recorded values may be partial; inspect its status and recovery evidence.</p>}
         {record.finding&&<p className="result-notice">{record.finding}</p>}
         {studioExposure&&<StudioExposureResult record={record} stepId={stepId} outcome={outcome} overview={view==='Overview'} visible={view==='Overview'||view==='Map'}/>}
         {view==='Overview'&&!studioExposure&&<><OperationFlow compact stepId={stepId} skill={step.skill_id} arguments={step.arguments} outcome={step.outcome} dependsOn={step.depends_on}/>{step.skill_id==='calculate_csv_columns'&&<CalculationSummary arguments={step.arguments}/>}
           <dl className="result-summary-facts">{['row_count','column_count'].map(key=>outcome[key]!==undefined?<div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{outcome[key]===null?'Pending':String(outcome[key])}</dd></div>:null)}{Array.isArray(outcome.layers)&&outcome.layers.map((layer,i)=>{const item=object(layer);return <div key={i}><dt>{String(item.name??'Layer')}</dt><dd>{String(item.feature_count??'?')} features · {String(item.crs??'CRS unknown')}</dd></div>;})}</dl>
-          <p>Choose Table, Map or Chart to inspect this operation. Each view identifies its sample limits. Checks contains deterministic validation and separate advisory assessment.</p>
+          {outcome.cad_layer_counts ? <details><summary>CAD layers ({String(outcome.cad_layer_count)})</summary>
+            <p>Up to 50 layer names from the drawing. A confirmed CRS is required before the drawing can be placed on a map.</p>
+            <dl className="result-summary-facts">{Object.entries(object(outcome.cad_layer_counts)).map(([name, count])=>
+              <div key={name}><dt>{name}</dt><dd>{String(count)} features</dd></div>)}</dl>
+          </details> : <p>Choose Table, Map or Chart to inspect this operation. Each view identifies its sample limits. Checks contains deterministic validation and separate advisory assessment.</p>}
           <details><summary>Recorded metadata</summary><pre>{JSON.stringify(step.outcome,null,2)}</pre></details></>}
         {view==='Table'&&analytical&&completed&&<AnalyticalTable key={stepId} initial={analytical} record={record} stepId={stepId}/>}
         {view==='Table'&&!analytical&&((completed||preliminary)?(table||points.length?<>{!table&&<p>{spatialView?.kind==='vector'?'Verified display geometry':'Saved geometry'} and bounded attributes only. Longitude/latitude columns apply to points; unsupported/skipped features are not included.</p>}
@@ -159,8 +172,12 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
           {error&&<p role="alert">{error} The saved snapshot is preserved.</p>}
           {verified&&<p>Hash verified when loaded · {String(verified.source_sha256).slice(0,12)} · limited to 1,000 rows, 32 columns, 160 characters/cell and 128 KB.{verified.cells_truncated?' Some cell text is shortened.':''}{verified.columns_truncated?' Some columns are omitted.':''}</p>}
           <ResultTable key={explored?'explored':verified?'verified':'snapshot'} data={table?data:coordinateTable} rowIds={explored?.row_ids} serverPage={Boolean(explored)} state={tableState} onState={setTableState} selectedRow={selectedRow} onSelectRow={setSelectedRow}/></>:<p>No table snapshot recorded for this operation. Raster, database and other metadata may be available in Overview.</p>):null)}
-        {view==='Map'&&error&&<p role="alert">{error} Saved inspection evidence is preserved.</p>}
-        {view==='Map'&&studioExposure?null:view==='Map'&&completed&&outcome.exposure_map?<ExposureMapView geometry={outcome.exposure_map} crs={outcome.crs} stepId={stepId} rows={outcome.region_lengths}/>:view==='Map'&&!spatialDisplayAvailable?<p>Metadata and package identity are available in Overview. This source exceeds the bounded viewer's file, feature, field or band limits; full geometry/pixel display is unavailable.</p>:view==='Map'&&(completed?(['inspect_vector','inspect_raster'].includes(step.skill_id)?<SpatialExplorer blocked={busy} scope={record.durable&&record.plan_sha256&&record.conversation_id?{run_id:record.run_id,plan_sha256:record.plan_sha256,conversation_id:record.conversation_id,step_id:stepId}:null} skill={step.skill_id} outcome={outcome} value={spatialView} onValue={setSpatialView} selectedRow={selectedRow} onSelectRow={index=>setSelectedRow(index<0?null:index)} camera={mapCamera} onCamera={setMapCamera} />:Array.isArray(outcome.layers)||outcome.spatial_preview?<PointMap value={spatial} camera={mapCamera} onCamera={setMapCamera} selectedRow={selectedRow} onSelectRow={setSelectedRow}/>:<p>No spatial snapshot recorded for this operation. Select a completed vector or raster inspection. CSV and database validation metadata are not map geometries.</p>):null)}
+        {view==='Map'&&cadInspection&&<SurveyMap key={`${record.run_id}:${stepId}`}
+          preview={outcome.cad_map_preview} recommendation={cadCrs} digest={outcome.source_sha256} outputPath={cadOutput}
+          scope={record.durable&&record.plan_sha256&&record.conversation_id
+            ? {run_id:record.run_id,plan_sha256:record.plan_sha256,conversation_id:record.conversation_id,step_id:stepId} : null}/>}
+        {view==='Map'&&!cadInspection&&error&&<p role="alert">{error} Saved inspection evidence is preserved.</p>}
+        {view==='Map'&&(studioExposure||cadInspection)?null:view==='Map'&&completed&&outcome.exposure_map?<ExposureMapView geometry={outcome.exposure_map} crs={outcome.crs} stepId={stepId} rows={outcome.region_lengths}/>:view==='Map'&&!spatialDisplayAvailable?<p>Metadata and package identity are available in Overview. This source exceeds the bounded viewer's file, feature, field or band limits; full geometry/pixel display is unavailable.</p>:view==='Map'&&(completed?(['inspect_vector','inspect_raster'].includes(step.skill_id)?<SpatialExplorer blocked={busy} scope={record.durable&&record.plan_sha256&&record.conversation_id?{run_id:record.run_id,plan_sha256:record.plan_sha256,conversation_id:record.conversation_id,step_id:stepId}:null} skill={step.skill_id} outcome={outcome} value={spatialView} onValue={setSpatialView} selectedRow={selectedRow} onSelectRow={index=>setSelectedRow(index<0?null:index)} camera={mapCamera} onCamera={setMapCamera} />:Array.isArray(outcome.layers)||outcome.spatial_preview?<PointMap value={spatial} camera={mapCamera} onCamera={setMapCamera} selectedRow={selectedRow} onSelectRow={setSelectedRow}/>:<p>No spatial snapshot recorded for this operation. Select a completed vector or raster inspection. CSV and database validation metadata are not map geometries.</p>):null)}
         {view==='Chart'&&analytical&&completed&&<AnalyticalChart analysis={analytical}/>}
         {view==='Chart'&&!analytical&&(completed?(table||points.length?<><p>Configure the chart below. The plotted data identifies its sample or complete verified scope.</p><DataChart data={table?data:coordinateTable} analysis={object(explored?.chart_analysis??verified?.chart_analysis)} busy={busy} onAnalyze={table&&completeExplorationAvailable&&record.durable?(spec)=>{if(explored)void loadExploration(explored.query,{...spec,aggregation:spec.aggregation as ChartAnalysisSpec['aggregation']});else void load(spec);}:undefined} options={chartState} onOptions={setChartState} selectedRow={explored?explored.row_ids.indexOf(selectedRow??-1):selectedRow} onSelectRow={index=>setSelectedRow(explored?.row_ids[index]??index)}/>{explored&&<p>Filters apply to {explored.matched_row_count} of {explored.row_count} verified source rows. Aggregates cover all matching rows; unaggregated marks show only the current page sample.</p>}{error&&<p role="alert">{error}</p>}{selectedRow!==null&&(explored?explored.row_ids.indexOf(selectedRow):selectedRow)>=20&&<p>The selected table row lies outside the first 20 chart rows.</p>}</>:<p>No chartable table or geometry-attribute snapshot recorded. Choose an executed CSV or vector operation.</p>):null)}
         {view==='Checks'&&<><ReadableValidation value={step.validation_outcome}/><details><summary>Validation details</summary><pre>{JSON.stringify(step.validation_outcome,null,2)}</pre></details>{record.durable&&<><ExecutionAssistance record={record} stepId={stepId}/><CriticOutcome run={record.durable}/></>}</>}
@@ -176,6 +193,7 @@ export function ResultsWorkspace({record,notice,initialStep,initialView='Overvie
   const step=record?.steps.some(s=>s.step_id===chosenStep)?chosenStep:record?.steps[record.steps.length-1]?.step_id??'';
   return <aside className="record-workspace workspace-right-panel workflow-outcome-panel results-workspace" aria-labelledby="outcome-title">
     <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Flow graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
+    {record?.durable&&<RunTimeline run={record.durable}/>}
     {stopped&&<div className="results-run-failure" role="alert">
       <strong>Run {record.status.replaceAll('_',' ')}</strong>
       <span>{record.finding || 'The run ended without a successful result. Review Checks and Execution History.'}</span>

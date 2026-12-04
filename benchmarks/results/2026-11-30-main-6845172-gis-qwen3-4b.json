@@ -1,0 +1,834 @@
+{
+  "ollama_model": {
+    "name": "qwen3:4b-instruct",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0"
+  },
+  "report": {
+    "schema_version": "1.0",
+    "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+    "evidence_kind": "real_model",
+    "complete": true,
+    "counts": {
+      "passed": 8,
+      "failed": 1,
+      "error": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "unsupported": 1
+    },
+    "context": {
+      "started_at": "2026-11-30T21:13:43Z",
+      "task_ids": [
+        "gis-geopackage-inspect-001",
+        "gis-geopackage-select-001",
+        "gis-raster-inspect-001",
+        "gis-raster-reproject-001",
+        "gis-shapefile-inspect-001",
+        "gis-vector-convert-001",
+        "gis-vector-empty-001",
+        "gis-vector-inspect-001",
+        "gis-vector-mixed-001",
+        "gis-vector-reproject-gap-001"
+      ],
+      "source_sha256": "e4ad2bfea12dcdb10a65f52a172f2579c6c7677a4418e505fd65af4fdcdcec06",
+      "python_version": "3.12.3",
+      "package_versions": {
+        "pandas": "3.0.5",
+        "numpy": "1.26.4",
+        "scipy": "1.17.1",
+        "pydantic": "2.13.4",
+        "httpx": "0.28.1",
+        "psycopg": "3.3.4",
+        "rasterio": "1.4.4",
+        "pyogrio": "0.13.0",
+        "shapely": "2.1.2",
+        "pyyaml": "6.0.3"
+      },
+      "model_configuration": {
+        "timeout_seconds": 120.0,
+        "max_tokens": 1024,
+        "reasoning_effort": "none",
+        "response_format": "json_schema"
+      },
+      "allow_fixture_writes": true,
+      "disposable_database": false,
+      "include_local_data": false,
+      "provider_binding": {
+        "profile_id": "local",
+        "provider_revision": 0,
+        "model_selection_revision": 0,
+        "reasoning_selection_revision": 0,
+        "configuration_sha256": "b46cb9a387ec2999fd592418a3345e7ff6a5d70fe1082a422f5399f30d1611a7",
+        "model": "qwen3:4b-instruct",
+        "kind": "local",
+        "location": "machine",
+        "data_allowed": "raw",
+        "effective_data_allowed": "raw"
+      },
+      "review_timeout_seconds": 60,
+      "separate_review_budget": true
+    },
+    "source_unchanged": true,
+    "totals": {
+      "model_calls": 18,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "wall_seconds": 939.8703032260019,
+      "process_cpu_seconds": null,
+      "retries": 1,
+      "timeouts": 0,
+      "approvals_required": 2
+    },
+    "roles": {
+      "critic": {
+        "model_calls": 8,
+        "prompt_tokens": 9652,
+        "completion_tokens": 2937,
+        "elapsed_seconds": 248.287003079
+      },
+      "planner": {
+        "model_calls": 10,
+        "prompt_tokens": 61611,
+        "completion_tokens": 3096,
+        "elapsed_seconds": 645.1458007340043
+      }
+    },
+    "usage_coverage": {
+      "prompt_tokens": {
+        "reported_sum": 71263,
+        "tasks_reported": 9,
+        "tasks_with_calls": 9
+      },
+      "completion_tokens": {
+        "reported_sum": 6033,
+        "tasks_reported": 9,
+        "tasks_with_calls": 9
+      }
+    },
+    "verified_correctness": 8,
+    "verified_with_completed_review": 8,
+    "critic_counts": {
+      "complete": 8,
+      "not_requested": 2
+    },
+    "results": [
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-geopackage-inspect-001",
+        "task_sha256": "590b4cfb5ab50b987647fe362d0e1970d29c9a596454454d5b4f5ef8c036c97c",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 3,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 4,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 5,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 6,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 102.68647937700007,
+          "prompt_tokens": 10263,
+          "completion_tokens": 638,
+          "process_cpu_seconds": 4.95488,
+          "process_sampled_peak_rss_bytes": 213848064,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1155,
+              "completion_tokens": 348,
+              "elapsed_seconds": 24.404206311999587
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9108,
+              "completion_tokens": 290,
+              "elapsed_seconds": 74.20972870300102
+            }
+          ]
+        },
+        "input_manifest_sha256": "18523311bee32dabf8fad97935a2374cb1bab5c888cca9a6a0244725429d01e2",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-geopackage-select-001",
+        "task_sha256": "e922f0c65c1f91751554ffbf8233ae22153de2b87bcb9fcdaf1d3bc799ec1058",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "failed",
+        "observed_outcome": "error",
+        "executed_operations": 0,
+        "reason_code": "planner_invalid_schema",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "error",
+            "reason_code": "evidence_unavailable"
+          },
+          {
+            "check_index": 1,
+            "status": "error",
+            "reason_code": "evidence_unavailable"
+          },
+          {
+            "check_index": 2,
+            "status": "error",
+            "reason_code": "evidence_unavailable"
+          }
+        ],
+        "advisory_status": "not_requested",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 93.26741881699854,
+          "prompt_tokens": 6841,
+          "completion_tokens": 672,
+          "process_cpu_seconds": 4.171841000000001,
+          "process_sampled_peak_rss_bytes": 216543232,
+          "retries": 1,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "planner",
+              "model_calls": 2,
+              "prompt_tokens": 6841,
+              "completion_tokens": 672,
+              "elapsed_seconds": 90.68325801200263
+            }
+          ]
+        },
+        "input_manifest_sha256": "18523311bee32dabf8fad97935a2374cb1bab5c888cca9a6a0244725429d01e2",
+        "failure_details": {
+          "stage": "planning",
+          "category": "planner_invalid_schema",
+          "correction_attempted": true,
+          "planner_reason": null,
+          "policy_rule": null,
+          "schema_findings": [
+            "[unexpected field]: required field is missing",
+            "[unexpected field]: unexpected field is not allowed; remove properties not declared for this object in required_json_schema or operation_argument_schemas, preserving all required fields"
+          ]
+        }
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-raster-inspect-001",
+        "task_sha256": "bbc02e31b7c61d3956305f15f20518f8f44fe44e210f6c9027a103d1edd76850",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 3,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 4,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 101.9629707310014,
+          "prompt_tokens": 5820,
+          "completion_tokens": 693,
+          "process_cpu_seconds": 7.207995,
+          "process_sampled_peak_rss_bytes": 214904832,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1185,
+              "completion_tokens": 414,
+              "elapsed_seconds": 45.84343337199971
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4635,
+              "completion_tokens": 279,
+              "elapsed_seconds": 50.096172763998766
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-raster-reproject-001",
+        "task_sha256": "addf341c6f6e53c2ad712c6eee2b95ddd2749be389ea7742364b105aa7bd69a0",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 2,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 107.47432179200041,
+          "prompt_tokens": 5860,
+          "completion_tokens": 883,
+          "process_cpu_seconds": 5.3694549999999985,
+          "process_sampled_peak_rss_bytes": 233103360,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1265,
+              "completion_tokens": 421,
+              "elapsed_seconds": 31.25604401000237
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4595,
+              "completion_tokens": 462,
+              "elapsed_seconds": 71.46030483499999
+            }
+          ]
+        },
+        "input_manifest_sha256": "fba544db9fcc9ed58dc84f7c3119a90465387b9ac59d9a5414fb2a1bb5baae93",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-shapefile-inspect-001",
+        "task_sha256": "f3de250dd25bf6b76e5c4cb387a2bba3a96210bfd109e6b2c867c12f08551e45",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 3,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 4,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 5,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 6,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 7,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 133.22574986300242,
+          "prompt_tokens": 10767,
+          "completion_tokens": 658,
+          "process_cpu_seconds": 7.675293,
+          "process_sampled_peak_rss_bytes": 218013696,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1404,
+              "completion_tokens": 368,
+              "elapsed_seconds": 38.93740457199965
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9363,
+              "completion_tokens": 290,
+              "elapsed_seconds": 88.25474920300258
+            }
+          ]
+        },
+        "input_manifest_sha256": "6c8c8154f4a50503ae91c276279cbb9cd2ea5ee4799de64bc3266bdc6e561ec1",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-vector-convert-001",
+        "task_sha256": "912633d5d6a0fe88e2acbcc12ec0f5b6d8afbc91714c53661b1bab1534c57869",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 132.91452071899766,
+          "prompt_tokens": 10287,
+          "completion_tokens": 712,
+          "process_cpu_seconds": 6.6363809999999965,
+          "process_sampled_peak_rss_bytes": 230260736,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 1,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1182,
+              "completion_tokens": 364,
+              "elapsed_seconds": 26.44722272800209
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9105,
+              "completion_tokens": 348,
+              "elapsed_seconds": 99.82895264299805
+            }
+          ]
+        },
+        "input_manifest_sha256": "c3410ddd9725a16d9cd5d23b22cec9d4f78baf0f8b82b74a72fe5f50437cc2c6",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-vector-empty-001",
+        "task_sha256": "04bec1baf6561c79c2c70471cf0af3d1ebcd6be5cbc7b2586ed99b695f7b75b7",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 72.5258019440007,
+          "prompt_tokens": 5589,
+          "completion_tokens": 529,
+          "process_cpu_seconds": 6.330856000000004,
+          "process_sampled_peak_rss_bytes": 217714688,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1157,
+              "completion_tokens": 341,
+              "elapsed_seconds": 32.02783907399862
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4432,
+              "completion_tokens": 188,
+              "elapsed_seconds": 35.360293444999115
+            }
+          ]
+        },
+        "input_manifest_sha256": "7cdd7dd29843d0f6fdba19517e940b82ff565cb87351e5055332dc55cc4f9c61",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-vector-inspect-001",
+        "task_sha256": "a2d47b52fbb800871461c0c7b8137f91942a1b67381883babb0546133b2d7fa5",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 3,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 4,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 5,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 6,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 7,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 120.70416477699837,
+          "prompt_tokens": 10265,
+          "completion_tokens": 638,
+          "process_cpu_seconds": 5.411404999999995,
+          "process_sampled_peak_rss_bytes": 218517504,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1156,
+              "completion_tokens": 352,
+              "elapsed_seconds": 24.77729997699862
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 9109,
+              "completion_tokens": 286,
+              "elapsed_seconds": 91.71794622000016
+            }
+          ]
+        },
+        "input_manifest_sha256": "c3410ddd9725a16d9cd5d23b22cec9d4f78baf0f8b82b74a72fe5f50437cc2c6",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-vector-mixed-001",
+        "task_sha256": "cae9cc9940d8da5dbb8acfc55714f06e040baf3ed78114b71d7e2d150e77c36b",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "deterministic",
+        "status": "passed",
+        "observed_outcome": "completed",
+        "executed_operations": 1,
+        "reason_code": "workflow_completed",
+        "checks": [
+          {
+            "check_index": 0,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 1,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 2,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 3,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 4,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 5,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 6,
+            "status": "passed",
+            "reason_code": "matches"
+          },
+          {
+            "check_index": 7,
+            "status": "passed",
+            "reason_code": "matches"
+          }
+        ],
+        "advisory_status": "complete",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 2,
+          "wall_seconds": 75.10566885200024,
+          "prompt_tokens": 5571,
+          "completion_tokens": 610,
+          "process_cpu_seconds": 7.849908000000006,
+          "process_sampled_peak_rss_bytes": 220188672,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": [
+            {
+              "role": "critic",
+              "model_calls": 1,
+              "prompt_tokens": 1148,
+              "completion_tokens": 329,
+              "elapsed_seconds": 24.593553033999342
+            },
+            {
+              "role": "planner",
+              "model_calls": 1,
+              "prompt_tokens": 4423,
+              "completion_tokens": 281,
+              "elapsed_seconds": 43.534394909002
+            }
+          ]
+        },
+        "input_manifest_sha256": "6f1f2f130d96e7a802e1c73672a7e2a5164e1c6e19cbdd08c623dd382e865f49",
+        "failure_details": null
+      },
+      {
+        "schema_version": "1.0",
+        "run_id": "3c7e03c2f1e840d09b04f113e399c217",
+        "task_id": "gis-vector-reproject-gap-001",
+        "task_sha256": "cf952a4c222254f4390eda3b548cf8659a2714d8f3fead43fcc5ae85100b84e9",
+        "evidence_kind": "real_model",
+        "provider_profile_id": "local",
+        "model": "qwen3:4b-instruct",
+        "code_version": null,
+        "source_dirty": null,
+        "egress_class": "raw",
+        "expected_kind": "unsupported",
+        "status": "unsupported",
+        "observed_outcome": "unsupported",
+        "executed_operations": 0,
+        "reason_code": "declared_capability_gap",
+        "checks": [],
+        "advisory_status": "not_requested",
+        "advisory_reason_code": null,
+        "metrics": {
+          "model_calls": 0,
+          "wall_seconds": 0.0032063540020317305,
+          "prompt_tokens": null,
+          "completion_tokens": null,
+          "process_cpu_seconds": null,
+          "process_sampled_peak_rss_bytes": null,
+          "retries": 0,
+          "timeouts": 0,
+          "approvals_required": 0,
+          "roles": []
+        },
+        "input_manifest_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "failure_details": null
+      }
+    ]
+  }
+}

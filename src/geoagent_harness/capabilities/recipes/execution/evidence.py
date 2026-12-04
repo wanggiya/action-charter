@@ -27,6 +27,7 @@ _MEDIA_TYPES = {
     ".json": "application/json",
     ".geojson": "application/geo+json",
     ".gpkg": "application/geopackage+sqlite3",
+    ".dxf": "application/octet-stream",
     ".tif": "image/tiff",
 }
 

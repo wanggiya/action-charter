@@ -19,8 +19,8 @@ import {exposureGeometrySchema,exposureRowsSchema} from '../lib/exposure-map';
 
 type Geometry=z.infer<typeof exposureGeometrySchema>;
 
-export default function InteractiveExposureMap({geometry,rows,onUnavailable}:{
- geometry:Geometry; rows:unknown; onUnavailable:()=>void;
+export default function InteractiveExposureMap({geometry,rows,onUnavailable,survey=false}:{
+ geometry:Geometry; rows:unknown; onUnavailable:()=>void; survey?:boolean;
 }){
  const target=useRef<HTMLDivElement>(null);
  const tileLayer=useRef<TileLayer<OSM>|null>(null);
@@ -124,7 +124,7 @@ export default function InteractiveExposureMap({geometry,rows,onUnavailable}:{
  const rank=districtRows.success&&share!=null?1+districtRows.data.filter(row=>row.masked_percent!=null&&row.masked_percent>share).length:null;
  return <>
   <div className="exposure-map-frame">
-   <div ref={target} className="exposure-map-interactive" tabIndex={0} aria-label="Interactive exposure map"/>
+   <div ref={target} className="exposure-map-interactive" tabIndex={0} aria-label={survey?'Interactive survey map':'Interactive exposure map'}/>
    <div className="exposure-map-toolbar" role="group" aria-label="Map controls">
     <label title={geometry.georeference?'Show OpenStreetMap tiles':'Online basemap requires a new georeferenced run'}>
      <input type="checkbox" aria-label="OpenStreetMap basemap" disabled={!geometry.georeference} checked={basemap} onChange={e=>{setBasemap(e.target.checked);setTileError(false);}}/> Basemap
@@ -133,15 +133,15 @@ export default function InteractiveExposureMap({geometry,rows,onUnavailable}:{
     <button type="button" aria-label="Fit to study area" title="Fit to study area" onClick={()=>reset.current()}>Fit</button>
    </div>
   </div>
-  <div className="exposure-map-key"><span>Region boundaries</span><span>Source data</span><span>Exposed lines</span></div>
-  {!geometry.georeference&&<p className="exposure-map-note">Execute a new run to enable the geographic basemap.</p>}
+  <div className="exposure-map-key"><span>{survey?'Drawing extent':'Region boundaries'}</span><span>Source data</span>{!survey&&<span>Exposed lines</span>}</div>
+  {!geometry.georeference&&!survey&&<p className="exposure-map-note">Execute a new run to enable the geographic basemap.</p>}
   {basemap&&tileError&&<p className="exposure-map-note" role="status">Some basemap tiles are unavailable. Recorded layers are still visible.</p>}
-  <details className="exposure-region-lookup">
+  {!survey&&<details className="exposure-region-lookup">
    <summary>Region details · choose a label on the map or below</summary>
    <div className="exposure-region-options">
     {geometry.labels.map(([label])=><button type="button" key={label} aria-pressed={district===label} onClick={()=>setDistrict(label)}>{label}</button>)}
    </div>
-  </details>
+  </details>}
   {selected&&<p className="exposure-map-selection" role="status"><strong>Region {selected.region}</strong> · {(selected.metres/1000).toFixed(3)} km assigned · {(selected.masked_metres/1000).toFixed(3)} km exposed · {selected.masked_percent===null?'Share undefined':`${selected.masked_percent.toFixed(3)}% exposed`}{rank!==null&&` · Share rank ${rank}`}</p>}
  </>;
 }

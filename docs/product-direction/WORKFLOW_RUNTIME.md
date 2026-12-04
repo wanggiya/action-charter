@@ -36,6 +36,27 @@ verified, streaming is display only, traces are content-free by default.
 
 ## Verification
 
+The Results view now exposes a saved-run timeline from durable execution and
+review records. It shows recorded durations and validation counts, and marks
+an advisory timeout independently. Missing fields remain unrecorded. The
+timeline renders stage labels and ordinals without source paths, operation
+arguments, output values or model text. The GeoPackage browser fixture
+reopens the saved record after reload and exercises the timed-out review
+display with a substituted review status. Where diagnostics retain a direct
+submission-to-run link, opening the timeline reads the linked duration and
+reported Planner tokens. Older or independently executed plans may have no
+direct link. While a Planner submission is active, the chat subscribes to a
+local server-sent event stream (`GET /api/v1/planner/progress/{chat_id}/{submission_id}`)
+scoped to the chat and submission IDs. The
+server reads saved diagnostics and emits stage codes only. Each connection
+ends at a terminal stage or after 60 seconds, with at most four concurrent
+streams. The UI falls back to a 2.5-second read-only poll if the stream
+disconnects. Durable execution and review use
+`GET /api/v1/workflow/progress/{run_id}` to notify Studio that a saved record
+changed. Frames carry a fixed status code. Studio reads the existing
+governed run view on change, with a polling fallback when disconnected.
+The stream neither changes run state nor exposes protected run records.
+
 - P2-O: timeline matches recorded telemetry for a fixture run; no prompt/data content
   in timeline or events (scan test); progress events arrive without polling; UI shows
   progress during a real-model run.

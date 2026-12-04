@@ -21,8 +21,28 @@ const browserLibArchitecture=process.arch==='arm64'?'aarch64-linux-gnu':'x86_64-
 process.env.LD_LIBRARY_PATH=[resolve(repo,'interface/.browser-system-libs/runtime/usr/lib',browserLibArchitecture),process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
 const {chromium}=await import(isAbsolute(provider)?pathToFileURL(provider).href:provider);
 let apiPort,child,browser; const calls=[],errors=[],cases=[];
+let workflowProgressEvents=0;
 const frontend=createServer(async(req,res)=>{
  try {
+  if(req.url.startsWith('/api/v1/planner/progress/') || req.url.startsWith('/api/v1/workflow/progress/')) {
+   const controller = new AbortController();
+   res.on('close',()=>controller.abort());
+   try {
+     const response = await fetch(`http://127.0.0.1:${apiPort}${req.url}`,{signal:controller.signal});
+     res.writeHead(response.status,{'Content-Type':response.headers.get('content-type')});
+     for await (const chunk of response.body) {
+       if (req.url.startsWith('/api/v1/workflow/progress/') && Buffer.from(chunk).includes('"stage": "updated"')) {
+         workflowProgressEvents++;
+         assert.doesNotMatch(Buffer.from(chunk).toString(), /layers\.gpkg|survey|points\.gpkg/);
+       }
+       res.write(chunk);
+     }
+     res.end();
+   } catch (error) {
+     if(!controller.signal.aborted)res.destroy(error);
+   }
+   return;
+  }
   if(req.url.startsWith('/api/')) {
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const call = {method:req.method,path:req.url,action:req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()).action:undefined};
@@ -51,6 +71,15 @@ try{
  page.setDefaultTimeout(15000);
  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.goto(origin);
+ if (layerCase) {
+   const stage = await page.evaluate(() => new Promise((resolve, reject) => {
+     const stream = new EventSource(`/api/v1/planner/progress/${'1'.repeat(32)}/${'2'.repeat(32)}`);
+     const timer = setTimeout(() => {stream.close();reject(new Error('Progress event did not arrive'));}, 5000);
+     stream.onmessage = event => {stream.close();clearTimeout(timer);resolve(JSON.parse(event.data));};
+     stream.onerror = () => {stream.close();clearTimeout(timer);reject(new Error('Progress stream failed'));};
+   }));
+   assert.deepEqual(stage,{stage:'submitting'});
+ }
  const operations=page.getByRole('region',{name:'Workflow operations'});
  const outcome=page.locator('.workflow-outcome-panel');
  const inspector=page.locator('.inspector .operation-result');
@@ -58,8 +87,20 @@ try{
  async function propose(message) {
    await page.getByRole('textbox',{name:'Message Planner'}).fill(message);
    await page.locator('.planner-composer button[type=submit]').click();
-   await operations.getByRole('button',{name:operationName}).waitFor({timeout:realModel?260000:20000});
-   await operations.getByRole('button',{name:operationName}).click();
+   if (layerCase && !realModel) {
+     await page.getByRole('status').filter({hasText:'Waiting for a corrected plan'}).waitFor();
+     releaseSubmission();
+     await page.unroute('**/api/v1/planner/diagnostics', liveDiagnostics);
+   }
+   if (realModel) {
+     await page.getByRole('status').filter({hasText:/Waiting for (a model response|a corrected plan)/}).waitFor();
+     console.log(JSON.stringify({real_model_progress_visible:true}));
+   }
+   const operation = operations.getByRole('button',{name:operationName});
+   const plannerError = page.locator('.intent-error[role="alert"]');
+   await operation.or(plannerError).first().waitFor({timeout:realModel?260000:20000});
+   if (await plannerError.isVisible()) throw new Error(await plannerError.innerText());
+   await operation.click();
  }
  async function authorize() {
    await page.getByRole('button',{name:'Authorize',exact:true}).first().click();
@@ -72,6 +113,27 @@ try{
    await page.locator('.workflow-authorization-form textarea').fill('Synthetic GeoPackage output only.');
    await page.locator('.workflow-authorization-form button[type=submit]').click();
    await page.locator('.authorization-duration').waitFor();
+ }
+ let submissionId, releaseSubmission;
+ const diagnostics = (conversationId, records) => ({
+   schema_version:'request-diagnostics-v1',conversation_id:conversationId,records,
+   execution_performed:false,authority_granted:false,
+ });
+ const liveDiagnostics = route => {
+   const {conversation_id} = route.request().postDataJSON();
+   return route.fulfill({json:diagnostics(conversation_id,submissionId?[{
+     id:'active-fixture-call',kind:'call',role:'planner',phase:'planner_correction',
+     status:'started',submission_id:submissionId,
+   }]:[])});
+ };
+ if (layerCase && !realModel) {
+   await page.route('**/api/v1/planner/progress/**',route=>route.abort(),{times:1});
+   await page.route('**/api/v1/planner/diagnostics',liveDiagnostics);
+   await page.route('**/api/v1/planner/submit',async route=>{
+     submissionId = route.request().postDataJSON().submission_id;
+     await new Promise(resolve => {releaseSubmission = resolve;});
+     await route.continue();
+   },{times:1});
  }
  if (layerCase) {
    const request = process.argv.includes('--report-request')
@@ -88,6 +150,7 @@ try{
      resolve(repo,'scripts/gis_external_output_check.py'),'--task','gis-geopackage-select-001','--workspace',root,
    ],{encoding:'utf8'}));
    assert.equal(result.status,'artifact_verified');
+   assert.ok(workflowProgressEvents > 0,'Expected a workflow progress event before showing results');
    await outcome.getByRole('tab',{name:'Checks',exact:true}).click();
    await outcome.getByRole('heading',{name:'Validation passed',exact:true}).waitFor();
    const critic = outcome.getByRole('region',{name:'Critic outcome assessment'});
@@ -106,8 +169,106 @@ try{
    await report.getByRole('heading',{name:/Vector layer conversion/}).waitFor();
    await report.getByRole('row').filter({hasText:/Layer.*survey/}).waitFor();
    await report.getByRole('row').filter({hasText:/extent preserved.*Passed/i}).waitFor();
+   await page.goto(origin + '/?ui=studio');
+   await page.reload();
+   const graphHeading = page.locator('.flow-stage .stage-heading h1');
+   await page.getByRole('button',{name:'Plan & approve',exact:true}).click();
+   await page.locator('[data-operation-skill="convert_vector"]').first().waitFor();
+   await graphHeading.waitFor();
+   const currentGraphTitle = await graphHeading.innerText();
+   const historyButton = page.getByRole('button',{name:'Run history',exact:true});
+   assert.equal((await historyButton.innerText()).trim(),'');
+   await historyButton.click();
+   await page.getByRole('heading',{name:'Execution History',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Open saved run',exact:true}).first().click();
+   await outcome.getByRole('tab',{name:'Checks',exact:true}).click();
+   await outcome.getByRole('heading',{name:'Validation passed',exact:true}).waitFor();
+   await outcome.getByRole('button',{name:'Return to flow graph'}).click();
+   await page.getByRole('status').filter({hasText:'Historical run'}).waitFor();
+   await page.getByRole('region',{name:'Governed workflow graph'}).locator('.flow-node').filter({hasText:operationName}).waitFor();
+   const graph = page.getByRole('region',{name:'Governed workflow graph'});
+   const graphScale = () => graph.locator('.canvas').evaluate(node =>
+     new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
+   await page.waitForFunction(() => {
+     const canvas = document.querySelector('.flow-stage .canvas');
+     return canvas && new DOMMatrixReadOnly(getComputedStyle(canvas).transform).a >= 0.84;
+   });
+   const openingZoom = await graphScale();
+   await graph.getByRole('button',{name:'Fit entire graph',exact:true}).click();
+   await page.waitForFunction(upperBound => {
+     const viewport = document.querySelector('.flow-stage .canvas-window');
+     const canvas = viewport?.querySelector('.canvas');
+     if (!canvas) return false;
+     const bounds = viewport.getBoundingClientRect();
+     return new DOMMatrixReadOnly(getComputedStyle(canvas).transform).a <= upperBound &&
+       [...canvas.querySelectorAll('.flow-node')].every(node => {
+         const rect = node.getBoundingClientRect();
+         return rect.left >= bounds.left - 2 && rect.right <= bounds.right + 2 &&
+           rect.top >= bounds.top - 2 && rect.bottom <= bounds.bottom + 2;
+       });
+   }, openingZoom + 0.01);
+
+   await page.getByRole('button',{name:'Open recorded outcome'}).click();
+   await outcome.getByRole('tab',{name:'Checks',exact:true}).waitFor();
+   await outcome.getByText('Run timeline',{exact:true}).click();
+   const timeline = outcome.locator('.result-run-timeline');
+   await timeline.getByText(/^Completed/).first().waitFor();
+   await timeline.getByText(/^1 passed$/).waitFor();
+   assert.doesNotMatch(await timeline.innerText(), /layers\.gpkg|points\.gpkg|survey/i);
+   if (!realModel) {
+     let linkedRun;
+     await page.route('**/api/v1/planner/diagnostics',route=>{
+       const {conversation_id} = route.request().postDataJSON();
+       return route.fulfill({json:diagnostics(conversation_id,[
+         {id:'linked-turn',kind:'turn',status:'completed',submission_id:'linked-submission',
+          workflow_run_id:linkedRun,resources:{elapsed_seconds:12.5}},
+         {id:'linked-model',kind:'call',status:'completed',role:'planner',parent_id:'linked-turn',
+          prompt_tokens:123,completion_tokens:45},
+         {id:'unrelated-model',kind:'call',status:'completed',role:'planner',parent_id:'unrelated',
+          prompt_tokens:999,completion_tokens:999},
+       ])});
+     });
+     // Vary only the saved review status; the actual execution and checks stay intact.
+     await page.route('**/api/v1/workflow/runs',async route=>{
+       if(route.request().postDataJSON()?.action!=='read')return route.fallback();
+       const response=await route.fetch();
+       if(!response.ok())return route.fulfill({response});
+       const record=await response.json();
+       linkedRun=record.run_id;
+       await route.fulfill({response,json:{...record,critic_review:{
+         status:'unavailable',error_code:'model_timeout',
+       }}});
+     });
+     await page.getByRole('button',{name:'Run history',exact:true}).click();
+     await page.getByRole('button',{name:'Open saved run',exact:true}).first().click();
+     const timelineToggle = outcome.getByText('Run timeline',{exact:true});
+     if (await timeline.getAttribute('open') !== null) await timelineToggle.click();
+     await timelineToggle.click();
+     await timeline.getByText('Timed out',{exact:true}).waitFor();
+     await timeline.getByText('Linked · 12.5 s',{exact:true}).waitFor();
+     await timeline.getByText('Reported tokens: 123 input · 45 output',{exact:true}).waitFor();
+     assert.doesNotMatch(await timeline.innerText(), /999/);
+     await timeline.getByText(/^1 passed$/).waitFor();
+     await outcome.getByRole('tab',{name:'Checks',exact:true}).click();
+     await outcome.getByRole('heading',{name:'Validation passed',exact:true}).waitFor();
+   }
+   await outcome.getByRole('button',{name:'Return to current workflow',exact:true}).click();
+   await graphHeading.waitFor();
+   assert.equal(await graphHeading.innerText(),currentGraphTitle);
+   await page.locator('.history-view-banner').waitFor({state:'hidden'});
+   await page.getByRole('button',{name:'Open chat workflows',exact:true}).click();
+   const chatHistory = page.getByRole('region',{name:'Chat workflow history'});
+   await chatHistory.getByRole('button',{name:/^Open recorded (plan|workflow)$/}).first().click();
+   const historyBanner = page.locator('.history-view-banner');
+   await historyBanner.waitFor();
+   await historyBanner.getByRole('button',{name:'Return to current workflow',exact:true}).click();
+   await graphHeading.waitFor();
+   assert.equal(await graphHeading.innerText(),currentGraphTitle);
+   await historyBanner.waitFor({state:'hidden'});
+
+   assert.deepEqual(errors,[]);
    console.log(JSON.stringify({status:'PASS',actual_backend:true,model_fixture_only:!realModel,
-     artifact_status:result.status,critic_status:criticStatus,spatial_report:true},null,2));
+     artifact_status:result.status,critic_status:criticStatus,spatial_report:true,studio_history_restored:true,run_timeline:true},null,2));
  } else {
  await propose('Reproject points.geojson to EPSG:3857 and save data/output/projected.gpkg.');
  await inspector.getByText('EPSG:3857',{exact:true}).waitFor();

@@ -40,6 +40,12 @@ def test_ninety_four_pre_move_schema_exports_keep_their_exact_contracts():
     for key in fixture['exports']:
         module, _, name = key.rpartition('.')
         actual[key] = getattr(import_module('geoagent_harness.' + module), name).model_json_schema()
+    conversion = actual['recipes.schemas.ConvertVectorRecipeArguments']
+    assert 'source_epsg' not in conversion['required']
+    assert conversion['properties'].pop('source_epsg') == {
+        'anyOf': [{'maximum': 999999999, 'minimum': 1, 'type': 'integer'}, {'type': 'null'}],
+        'default': None, 'title': 'Source Epsg',
+    }
     digest = hashlib.sha256(json.dumps(actual, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     assert len(actual) == 94
     assert digest == fixture['sha256']

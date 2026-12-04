@@ -182,24 +182,39 @@ export function useWorkspaceModel(input: WorkspaceBindings) {
       height: clamp((element.clientHeight / scaledHeight) * minimapSize.height, 10, minimapSize.height),
     });
   }, [canvasSize.height, canvasSize.width, zoom]);
- const fitGraph = useCallback(() => {
+ const frameGraph = useCallback((opening: boolean) => {
     const element = canvasWindowRef.current;
-    if (!element) return;
-    const nextZoom = clamp(Math.min((element.clientWidth - 32) / canvasSize.width, (element.clientHeight - 32) / canvasSize.height), 0.2, 1.1);
+    if (!element || !element.clientWidth || !element.clientHeight) return false;
+    const studio = Boolean(element.closest("[data-studio-theme]")) && nodes.length > 0;
+    const left = studio ? Math.min(...nodes.map(node => node.x)) : 0;
+    const top = studio ? Math.min(...nodes.map(node => node.y)) : 0;
+    const right = studio ? Math.max(...nodes.map(node => node.x + 190)) : canvasSize.width;
+    const bottom = studio ? Math.max(...nodes.map(node => node.y + 108)) : canvasSize.height;
+    const padding = studio ? 48 : 32;
+    const fit = clamp(Math.min((element.clientWidth - padding) / (right - left), (element.clientHeight - padding) / (bottom - top)), 0.2, 1.1);
+    const nextZoom = studio && opening ? Math.max(0.85, fit) : fit;
     camera.set(nextZoom);
     requestAnimationFrame(() => {
       const canvas=element.querySelector<HTMLElement>(".canvas");
-      const studio=element.closest("[data-studio-theme]");
-      if (!studio || !canvas || !nodes.length) {
-        element.scrollTo({left:0,top:0,behavior:"smooth"});
+      if (!studio || !canvas) {
+        element.scrollTo({left:0,top:0});
         return;
       }
-      const middleX=(Math.min(...nodes.map(node=>node.x))+Math.max(...nodes.map(node=>node.x+190)))/2;
-      const middleY=(Math.min(...nodes.map(node=>node.y))+Math.max(...nodes.map(node=>node.y+108)))/2;
-      element.scrollTo({left:middleX*nextZoom+canvas.offsetLeft-element.clientWidth/2,
-        top:middleY*nextZoom+canvas.offsetTop-element.clientHeight/2});
+      const x = (left + right) / 2 * nextZoom + canvas.offsetLeft - element.clientWidth / 2;
+      const y = (top + bottom) / 2 * nextZoom + canvas.offsetTop - element.clientHeight / 2;
+      const leadingX = left * nextZoom + canvas.offsetLeft - 24;
+      const leadingY = top * nextZoom + canvas.offsetTop - 24;
+      element.scrollTo({
+        left: nextZoom > fit && (right - left) * nextZoom > element.clientWidth - 48 ? leadingX : x,
+        top: nextZoom > fit && (bottom - top) * nextZoom > element.clientHeight - 48 ? leadingY : y,
+        behavior: "instant",
+      });
     });
+    return true;
   }, [canvasSize.height, canvasSize.width, nodes, camera.set, canvasWindowRef]);
+ const fitGraph = useCallback(() => { frameGraph(false); }, [frameGraph]);
+ const openGraphView = useCallback(() => frameGraph(true), [frameGraph]);
+
  startupView.current = {workflow,graphSelection,mode};
  const connectionTarget = draft?.nodes.find((node) => node.id === newEdgeTargetId);
  const rightPanelOpen = workflowReviewOpen || executionInventoryOpen || outcomeOpen || runPanelOpen;
@@ -229,6 +244,6 @@ export function useWorkspaceModel(input: WorkspaceBindings) {
                 : !savedPlanRecipe
                   ? { label: "Review and save the recipe", target: ".compiled-plan-recipe", note: "Compilation grants no recipe approval." }
                   : { label: "Review the stored recipe approval scope", target: ".saved-plan-recipe", note: "The recipe is stored, not approved or executed." };
- return {...input,writePolicy, workflowBusy, activeRecipeWorkflow, recordedPlan, editedGraphProjection, analyticalProjection, historicalAnalysis, historicalProjection, baseDisplayedWorkflow, displayedWorkflow, selected, selectedCritic, selectedOperation, performerOptions, plannerSkillResults, recommendedPlannerSkills, selectedTemplate, sortedRecipes, sortedSavedPlans, selectedCriticTraceCandidate, selectedStoredCriticEvidence, runFacts, nodes, nodePositions, setNodePositions, timelineNodes, canvasSize, connectionPreviewPath, groupFrames, camera, updateViewport, fitGraph, connectionTarget, rightPanelOpen, currentScopeSteps, readOnlyScope, currentReview, requiresWorkflowAuthorization, executeBlocked, plannerGuide};
+ return {...input,writePolicy, workflowBusy, activeRecipeWorkflow, recordedPlan, editedGraphProjection, analyticalProjection, historicalAnalysis, historicalProjection, baseDisplayedWorkflow, displayedWorkflow, selected, selectedCritic, selectedOperation, performerOptions, plannerSkillResults, recommendedPlannerSkills, selectedTemplate, sortedRecipes, sortedSavedPlans, selectedCriticTraceCandidate, selectedStoredCriticEvidence, runFacts, nodes, nodePositions, setNodePositions, timelineNodes, canvasSize, connectionPreviewPath, groupFrames, camera, updateViewport, fitGraph, openGraphView, connectionTarget, rightPanelOpen, currentScopeSteps, readOnlyScope, currentReview, requiresWorkflowAuthorization, executeBlocked, plannerGuide};
 }
 export type WorkspaceModel = ReturnType<typeof useWorkspaceModel>;

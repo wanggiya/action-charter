@@ -64,6 +64,14 @@ def requested_total_line_length(message):
     )
 
 
+def requests_dxf_conversion(message):
+    return bool(
+        re.match(r'^\s*(?:please\s+)?convert\b', message, re.I)
+        and re.search(r'\.dxf\b', message, re.I)
+        and re.search(r'\.gpkg\b', message, re.I)
+    )
+
+
 def schema_scope(message, available, existing=(), *, selected=False, acquisition=False, data_kinds=()):
     text=message.casefold()
     csv=bool(re.search(r'\.(?:csv|tsv|xlsx|jsonl|ndjson|json)\b|\bcsv\b|\bpandas\b|\btabular\b',text))
@@ -128,6 +136,11 @@ def schema_scope(message, available, existing=(), *, selected=False, acquisition
         and not re.search(r'\.tiff?\b', text)
     )
     if named_vector_layer:
+        return [skill for skill in available if skill in {'inspect_vector', 'convert_vector'}]
+    if ('convert_vector' in available and not acquisition and not csv
+            and set(existing).issubset({'inspect_vector', 'convert_vector'})
+            and requests_dxf_conversion(message)
+            and not re.search(r'\b(?:join|overlay|clip|buffer|load|import|publish|report)\b', spatial_text)):
         return [skill for skill in available if skill in {'inspect_vector', 'convert_vector'}]
     raster_reprojection = (
         'convert_raster' in available and not acquisition and not csv
@@ -238,13 +251,13 @@ def compact_calculation_schema(schema):
     return result
 
 
-def focus_geopackage_layer_instructions(system):
+def focus_geopackage_layer_instructions(system, *, dxf=False):
     """Keep the first proposal focused on a named-layer conversion."""
     detailed = set(system['operation_argument_schemas'])
     for key in ('conversion_clarification_example', 'conversion_arguments_example',
                 'tabular_dataflow_example', 'deferred_operation_schema_ids'):
         system.pop(key, None)
-    system['prompt_profile'] = 'geopackage-layer-focused-v1'
+    system['prompt_profile'] = 'dxf-conversion-focused-v1' if dxf else 'geopackage-layer-focused-v1'
     system['schema_scope_note'] = 'The initial proposal describes the relevant vector operations. A correction can supply other available schemas when needed.'
     system['mandatory_rules'] = [
         'Return one JSON reply matching required_json_schema. Include the complete proposed workflow with short step purposes. Omit unused optional fields.',
@@ -253,6 +266,12 @@ def focus_geopackage_layer_instructions(system):
         'Propose only the requested operations. Preserve any extra approval gates. Backend policy binds required write approval and validation. Nothing has been inspected, written, authorized or verified at planning time.',
         'Outcome summaries use recorded evidence after execution. Do not invent feature counts, CRS, extent or geometry quality. Do not add an operation for an on-screen summary.',
     ]
+    if dxf:
+        system['mandatory_rules'][1] = (
+            'Use convert_vector with path and target_path. Put the explicitly provided DXF source CRS in '
+            'arguments.source_epsg as an integer. Ask for the source CRS if the user did not supply it. '
+            'Do not infer a layer name or request reprojection unless the user asked for it.'
+        )
     system['required_skill_arguments'] = {
         key: value for key, value in system.get('required_skill_arguments', {}).items()
         if key in detailed

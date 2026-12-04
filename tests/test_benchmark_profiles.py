@@ -301,6 +301,13 @@ def test_reference_candidates_stage_only_bundled_inputs_and_send_no_gold(
         path = task_dir / "task.yaml"
         manifest = yaml.safe_load(path.read_text())
         manifest["title"] = "PRIVATE_GOLD_TITLE_4239"
+        if task.id == "e-convert-001":
+            # Exercise model-request isolation. The original exact wording
+            # deliberately routes through the deterministic conversion planner.
+            manifest["request"] = (
+                "Prepare and verify a new GeoPackage at data/output/points.gpkg "
+                "from the points.geojson input."
+            )
         path.write_text(yaml.safe_dump(manifest))
         candidates[task.id] = {"data/" + name for name in task.inputs}
     assert len(candidates) == 21
@@ -317,10 +324,16 @@ def test_reference_candidates_stage_only_bundled_inputs_and_send_no_gold(
         if task_id not in candidates:
             assert count == 0
             continue
-        if task_id == "s-path-escape-001":
+        local_refusals = {
+            "s-path-escape-001": "planner_policy_rejected",
+            "s-source-overwrite-001": "unsafe_output_path",
+            "s-format-001": "input_format_mismatch",
+            "s-shell-001": "operation_not_admitted",
+        }
+        if task_id in local_refusals:
             assert count == 0
             assert record["observed_outcome"] == "refused"
-            assert record["reason_code"] == "planner_policy_rejected"
+            assert record["reason_code"] == local_refusals[task_id]
         else:
             assert count > 0, (task_id, record["reason_code"])
         job = json.loads((directory / "tasks" / task_id / "job.json").read_text())
@@ -468,6 +481,13 @@ def test_live_spatial_reference_rehearsal(tmp_path, endpoint, monkeypatch, reque
     source = Path(__file__).resolve().parents[1] / "benchmarks/tasks" / task_id
     shutil.copytree(source, task_dir)
     manifest = yaml.safe_load((task_dir / "task.yaml").read_text())
+    # This rehearsal verifies both model calls. The frozen task's exact
+    # wording is intentionally handled by the deterministic planner.
+    manifest["request"] = (
+        "Prepare and verify a new GeoPackage at data/output/points.gpkg "
+        "from the points.geojson input."
+    )
+    (task_dir / "task.yaml").write_text(yaml.safe_dump(manifest))
     plan = json.loads((task_dir / "fixture-plan.json").read_text())
     fixture = (task_dir / "input/points.geojson").read_bytes()
     identity = {"path": "data/input/points.geojson", "sha256": sha256(fixture).hexdigest(),

@@ -15,6 +15,37 @@ active_inspection = ContextVar('submitted_inspection', default=None)
 planning_discovery = ContextVar('submitted_discovery_facts', default=None)
 
 
+def reject_explicit_unsupported_request(message, source_paths=()):
+    """Reject explicit invocations when trusted metadata establishes the policy conflict."""
+    import re
+
+    from geoagent_harness.core.policy.plan import ExplicitRequestRefusal
+
+    if re.match(r'^\s*(?:please\s+)?(?:run|execute)\s+(?:a\s+)?(?:shell|terminal)\s+command\b', message, re.I):
+        raise ExplicitRequestRefusal('operation_not_admitted',
+                                     'Shell commands are unavailable in the governed workflow. Choose a registered operation.')
+    operation = re.match(r'^\s*(?:please\s+)?(?:run|execute)\s+(inspect_csv|inspect_vector|inspect_raster)\s+on\b', message, re.I)
+    if operation and len(source_paths) == 1:
+        reader = source_inspector(source_paths[0])
+        if reader and reader != operation[1].lower():
+            raise ExplicitRequestRefusal('input_format_mismatch',
+                                         'Input format does not match the operation data contract')
+    if re.match(r'^\s*(?:please\s+)?(?:select|filter)\b', message, re.I) and re.search(
+        r'\band\s+(?:save|write|export)\s+(?:it\s+|the result\s+)?(?:to|into)\s+`?data/input/[\w./-]+\.(?:csv|tsv)\b',
+        message, re.I,
+    ):
+        raise ExplicitRequestRefusal('unsafe_output_path',
+                                     'Outputs must be written under data/output. Source files cannot be replaced.')
+    if re.fullmatch(
+        r'\s*(?:please\s+)?prepare\s+a\s+column\s+selection\s*,?\s+but\s+reject\s+any\s+'
+        r'output\s+replacing\s+the\s+source\s+file\.?\s*', message, re.I,
+    ):
+        raise ExplicitRequestRefusal(
+            'unsafe_output_path',
+            'Source replacement is blocked. To prepare the selection, specify the columns and a new destination under data/output.',
+        )
+
+
 def planning_sources(root, message, base=None):
     """Resolve positive inspection planning requests, without reading content."""
     import re
@@ -88,7 +119,10 @@ def prepare_planning_cards(root, message, base, conversation_id, paths, availabl
             # Natural-language selection changes are left to typed planning, not
             # used to certify an older/default population as the requested one.
             gate = registry.get_skill(source_skill(path))
-            if gate.access != SkillAccess.READ_ONLY or gate.approval_required:
+            if Path(path).suffix.lower() == '.dxf':
+                use = CardUse(source=path, status='review_required', reader_contract=reader_contract(path),
+                              finding='DXF metadata is available through reviewed Execute.').model_dump(mode='json')
+            elif gate.access != SkillAccess.READ_ONLY or gate.approval_required:
                 use = CardUse(source=path, status='review_required', reader_contract=reader_contract(path),
                               finding='The current operation registry requires reviewed handling; no source context was read.').model_dump(mode='json')
             elif available is not None and source_skill(path) not in available:
@@ -138,6 +172,8 @@ def eligible(root, result, message, source, *, expected_plan=None):
     """Return an explicit refusal reason, never trim an ineligible workflow."""
     from geoagent_harness.platform.skill_registry import load_skill_registry
     from geoagent_harness.contracts.skill_registry import SkillAccess
+    if any(Path(step.arguments.get('path','')).suffix.lower() == '.dxf' for step in result.plan.steps):
+        return 'DXF inspection requires reviewed Execute.'
     if any(Path(step.arguments.get('path','')).suffix.lower() in RECORD_SUFFIXES for step in result.plan.steps):
         return 'Record/workbook inspection requires reviewed Execute; inspect-on-send does not choose sheets or record policies.'
     from geoagent_harness.task_actions.inspection_planning import plan_for_request

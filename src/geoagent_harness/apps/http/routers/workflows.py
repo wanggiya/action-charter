@@ -28,3 +28,10 @@ def post_1_prepare(self, route_context, payload):
         raise route_context.services.InterfaceApiError('workflow action does not match endpoint')
     response = {'prepare_workflow': prepare_workflow, 'authorize_workflow': authorize_workflow, 'execute_workflow': execute_workflow}[expected_action](workflow_request, project_root=project_root)
     return response
+
+
+
+def get_workflow_progress(self, route_context, match):
+    from geoagent_harness.apps.http.progress import stream_workflow_progress
+
+    stream_workflow_progress(self, route_context.project_root, match.group(1))

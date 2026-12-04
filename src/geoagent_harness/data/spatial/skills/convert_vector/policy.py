@@ -131,6 +131,7 @@ def plan_vector_conversion(
     output_root: Path = Path("data/output"),
     source_layer: str | None = None,
     target_layer: str | None = None,
+    source_epsg: int | None = None,
 ) -> ConvertVectorPlan:
     """Validate a conversion without writing output."""
     try:
@@ -161,7 +162,23 @@ def plan_vector_conversion(
         if layer.name == selected_source_layer
     )
 
-    if source_info.crs is None:
+    source_crs = source_info.crs
+    if source_epsg is not None:
+        from pyproj import CRS
+        from pyproj.exceptions import CRSError
+        if inspected.driver != "DXF" or target_path.suffix.lower() != ".gpkg":
+            raise ConvertVectorPolicyError("Explicit source EPSG is supported for DXF to GeoPackage only")
+        try:
+            crs = CRS.from_epsg(source_epsg)
+        except CRSError as error:
+            raise ConvertVectorPolicyError("Choose a valid EPSG identifier for the drawing") from error
+        if not crs.is_projected and not crs.is_geographic:
+            raise ConvertVectorPolicyError("Choose a horizontal projected or geographic CRS")
+        recommendation = inspected.cad_crs_recommendation
+        if recommendation and recommendation["candidate"] != f"EPSG:{source_epsg}":
+            raise ConvertVectorPolicyError("The selected CRS conflicts with the verified publisher CRS for this drawing")
+        source_crs = f"EPSG:{source_epsg}"
+    if source_crs is None:
         raise MissingVectorSourceCRS(
             "source layer has no CRS; conversion "
             "is blocked"
@@ -206,7 +223,7 @@ def plan_vector_conversion(
         source=inspected.source,
         source_driver=inspected.driver,
         source_layer=selected_source_layer,
-        source_crs=source_info.crs,
+        source_crs=source_crs,
         source_geometry_type=(
             source_info.geometry_type
         ),

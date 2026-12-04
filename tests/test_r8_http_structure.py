@@ -51,12 +51,14 @@ def test_existing_serializer_origin_guard_and_logging_keep_their_ast():
 
 def test_route_paths_matching_order_and_post_allowlist_are_preserved():
     from geoagent_harness.apps.http.dispatch import GET_ROUTES, POST_ROUTES, POST_PATHS
-    added_get={'/api/v1/providers'}
+    progress = '/api/v1/planner/progress/([a-f0-9]{32})/([a-f0-9]{32})'
+    workflow_progress = '/api/v1/workflow/progress/([a-f0-9]{32})'
+    added_get={'/api/v1/providers', progress, workflow_progress}
     added_post={'/api/v1/providers/save','/api/v1/providers/select','/api/v1/providers/check','/api/v1/analysis/protected-release'}
-    assert [(kind,path) for kind,path,_ in GET_ROUTES if path in added_get]==[('exact','/api/v1/providers')]
+    assert [(kind,path) for kind,path,_ in GET_ROUTES if path in added_get]==[('exact','/api/v1/providers'), ('regex', progress), ('regex', workflow_progress)]
     assert [(kind, path) for kind, path, _ in GET_ROUTES if path not in added_get] == [
         (route['kind'], route['path']) for route in BASELINE['get_routes']]
-    assert len(GET_ROUTES) == 22
+    assert len(GET_ROUTES) == 24
     assert sorted(set(POST_ROUTES)-added_post) == BASELINE['post_paths']
     assert added_post<=POST_ROUTES.keys()
     assert POST_PATHS == frozenset(BASELINE['post_paths'])|added_post
@@ -81,6 +83,18 @@ def capture_original_responses():
         assert result[count] == len(records)
         result[collection] = [record for record in records if record['id'] not in additions]
         result[count] -= len(added)
+        converter = next(record for record in records if record['id'] == 'convert_vector')
+        schema = converter['parameters_schema']
+        assert 'source_epsg' not in schema['required']
+        assert schema['properties'].pop('source_epsg')['default'] is None
+        if collection == 'operations':
+            inspector = next(record for record in records if record['id'] == 'inspect_vector')
+            assert inspector['supported_source_formats'].pop() == 'dxf'
+            output = inspector['output_schema']['$defs']['InspectVectorResult']
+            for key in ('cad_crs_recommendation', 'cad_layer_counts', 'cad_layer_count',
+                        'cad_map_preview', 'source_sha256'):
+                assert key not in output['required']
+                assert output['properties'].pop(key)['default'] is None
     return responses
 
 

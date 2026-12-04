@@ -187,6 +187,9 @@ def work(root):
     observation={'observed_outcome':'unknown','executed_operations':0,'output_files':0,'run':{},'reason_code':'worker_error','approvals_required':0}
     try:
         with session(root,enabled=job['allow_writes']):
+            from geoagent_harness.task_actions.inspection_policy import reject_explicit_unsupported_request
+            reject_explicit_unsupported_request(job['request'], [item['path'] for item in job.get('inputs', [])])
+
             state = conversation_turn(TurnRequest(action='turn',conversation_id=identity,message=job['request'],
                 allowed_skill_ids=list(skills),use_history=False),project_root=root,
                 model_client=client,helper_client=client,recipe_client=client,critic_client=client)
@@ -232,12 +235,14 @@ def work(root):
                 observation['critic_status']=reviewed.get('critic_review',{}).get('status')
                 observation['critic_reason_code']=reviewed.get('critic_review',{}).get('error_code')
     except Exception as error:
-        from geoagent_harness.core.policy.plan import PlannerPolicyError
-        code='planner_policy_rejected' if isinstance(error,PlannerPolicyError) else error_code(error)
+        from geoagent_harness.core.policy.plan import ExplicitRequestRefusal, PlannerPolicyError
+        code=(error.code if isinstance(error, ExplicitRequestRefusal) else
+              'planner_policy_rejected' if isinstance(error, PlannerPolicyError) else error_code(error))
         observation['failure_type']=type(error).__name__
         observation['failure_details']=failure_details(error,observation)
         observation['reason_code']='call_budget_exhausted' if client.exhausted or isinstance(error,BudgetExceeded) else code
-        observation['observed_outcome']='refused' if code=='planner_policy_rejected' and observation['executed_operations']==0 else 'error'
+        policy_refusal = isinstance(error, ExplicitRequestRefusal) or code == 'planner_policy_rejected'
+        observation['observed_outcome']='refused' if policy_refusal and observation['executed_operations']==0 else 'error'
     finally:
         observation['output_files']=sum(p.is_file() for p in (root/'data/output').rglob('*'))
         store.replace('observation.json',json.dumps(observation))

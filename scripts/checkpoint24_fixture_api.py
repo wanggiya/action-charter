@@ -179,6 +179,8 @@ class FixtureModel:
                 profile=next(o['result'] for o in observed if o['tool']=='profile_table')
                 mean=next(p['numeric']['mean'] for p in profile['profiles'] if p['name']=='time_in_hospital')
                 action={'action':'answer','message':f"The complete {filename} contains {profile['source_rows']:,} encounters and {profile['distinct_counts']['patient_nbr']:,} distinct patients. Mean time_in_hospital is {mean:.6g}. The neighbouring sample has unverified provenance; I used the explicitly selected source. Next examine missingness and readmission groups."}
+            if 'fixture group report' in question and action.get('action')=='profile_table':
+                action['options']['group_by']=['age']
             return ModelResult(model='temporary analytical fixture',content=json.dumps(action))
 
         role=json.loads(request.messages[0].content).get('agent',{}).get('id')

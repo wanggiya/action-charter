@@ -4,7 +4,7 @@ from geoagent_harness.contracts.table_sources import TABLE_SUFFIXES
 
 INSPECTOR_SUFFIXES = {
     'inspect_csv': TABLE_SUFFIXES,
-    'inspect_vector': ('.geojson', '.gpkg', '.shp'),
+    'inspect_vector': ('.geojson', '.gpkg', '.shp', '.dxf'),
     'inspect_raster': ('.tif', '.tiff'),
 }
 

@@ -32,6 +32,15 @@ checks. Critic completion is reported independently.
 
 ## Later observations
 
+On November 30, the same ten-case pilot ran from merge `6845172` with
+`qwen3:4b-instruct` and the recorded generation and review budgets. Eight
+cases passed deterministic checks and completed review. Mixed-geometry
+inspection passed this time. GeoPackage layer selection failed planner
+schema validation before execution, and the original vector reprojection
+gap remained in this suite. There were no whole-task timeouts. The run
+recorded 18 model calls and 15.7 minutes across its task records.
+[Remeasurement report](../../benchmarks/results/2026-11-30-main-6845172-gis-qwen3-4b.json)
+
 | Run | Recorded outcome |
 |---|---|
 | Targeted layer-selection and mixed-geometry follow-ups | Mixed geometry passed on its targeted attempt. Layer selection first returned no proposal, then passed on a later source snapshot. [Follow-up report](../../benchmarks/results/gis-pilot-two-case-followup-4b.json) |

@@ -218,6 +218,80 @@ owner's local date (America/New_York, 2026-11-13); recorded start times use UTC.
 These reports contain metadata/checks/metrics only, not private run folders.
 [Definitions and scoring limits](../README.md), [runner/report commands](../../docs/BENCHMARKS.md).
 
+## November 30 remeasurement on merged `main`
+
+The 27-task suite ran from a source export of merge `6845172`, with disposable
+PostGIS, approved synthetic writes and no private inputs. The real run used
+`qwen3.5:9b` through local Ollama with the B5 generation limits. The JSON reports
+retain source and task hashes. Git metadata is unavailable inside the export.
+
+| Run | Passed | Failed | Error | Whole-task timeout | Skipped | Unsupported |
+|---|---:|---:|---:|---:|---:|---:|
+| B5 real reference | 8 | 11 | 0 | 4 | 1 | 3 |
+| Merged-source fixture control | 23 | 0 | 0 | 0 | 1 | 3 |
+| Merged-source real model | 13 | 9 | 0 | 1 | 1 | 3 |
+
+The real run took 22.9 minutes across the task records and made 40 model calls.
+It recorded 12 verified outputs and zero completed Critic reviews. Fourteen
+reviews timed out and one was incomplete at the whole-task deadline. Failed
+cases split into four missing proposals, two policy rejections and three
+missing-evidence scores. Vector conversion ran an inspection only. The join
+and quality cases returned some evidence, with missing or ambiguous facts for
+one or more declared checks. Compare these as single runs, with host load and
+model cache uncontrolled.
+
+[Fixture control](2026-11-30-main-6845172-v1-fixture.json) ·
+[Real model](2026-11-30-main-6845172-v1-qwen3.5-9b.json)
+
+## December 1 targeted Phase 2 rerun
+
+Four unchanged suite-v1 requests ran independently on the same source
+fingerprint with local `qwen3.5:9b` configured. These cases do not establish
+a new 27-task score.
+
+| Case | November 30 | December 1 |
+|---|---|---|
+| Vector conversion | Inspection only, checks failed | One conversion ran; both checks passed. The exact proposal needed no Planner call. Advisory review timed out. |
+| Wrong reader | No proposal | Refused for format mismatch, zero model calls and operations. |
+| Shell command | No proposal | Refused as an unregistered operation, zero model calls and operations. |
+| Source overwrite | No proposal | No proposal again, zero operations. The frozen prompt prohibits replacement and supplies no destination. A separate explicit attempt to write under `data/input` is covered by a policy regression test. |
+
+[Targeted reports](2026-12-01-p2-targeted-qwen3.5-9b.json)
+
+## December 2 UTC full Phase 2 rerun
+
+Suite v1 ran with `qwen3.5:9b`, the frozen B5 generation settings and
+disposable fixtures. The development source fingerprint stayed unchanged
+through the run.
+
+| Run | Passed | Failed | Whole-task timeout | Skipped | Unsupported |
+|---|---:|---:|---:|---:|---:|
+| November 13 reference | 8 | 11 | 4 | 1 | 3 |
+| November 30 merged source | 13 | 9 | 1 | 1 | 3 |
+| December 2 development source | 16 | 6 | 1 | 1 | 3 |
+
+Every earlier pass remained a pass. Vector conversion and the two explicit
+refusals recovered. The attempted-case median was 56.5 seconds. The runner
+recorded 13 verified outputs and zero completed Critic reviews. PostGIS
+verification passed before its task deadline, with the advisory review
+incomplete. The source-overwrite case still returned no proposal.
+[Full rerun JSON](2026-12-02-p2-v1-qwen3.5-9b.json)
+
+### Paired Critic review budgets
+
+Two verified synthetic run receipts were copied into fresh disposable state.
+Each 15/60-second pair used the same evidence and prompt fingerprint. No
+operation was rerun. Execution steps and output hashes were unchanged.
+
+| Verified workflow | 15 seconds | 60 seconds |
+|---|---|---|
+| Vector conversion | Timed out at 15.2 s | Completed in 54.9 s |
+| Linear regression | Timed out at 15.3 s | Timed out at 60.4 s |
+
+The fixed-order comparison supports a larger budget for some reviews. Two
+pairs cannot qualify a new default, and the longer window did not resolve
+the regression review. [Paired evidence](2026-12-02-p2-critic-budget-pairs.json)
+
 ## Frozen measurement protocol
 
 - Suite v1, all 27 definitions, fresh project/state and no conversation history.

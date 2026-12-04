@@ -1,3 +1,4 @@
+import {PlannerSubmissionProgress} from './PlannerSubmissionProgress';
 import {AnalysisGoals} from './AnalysisGoals';
 import {RequestDiagnostics} from './RequestDiagnostics';
 import {ChatWorkflowHistory} from './ChatWorkflowHistory';
@@ -19,13 +20,13 @@ import { loadPlannerConversations, newConversationId, plannerConversation, capab
 import type {ResultViewSpec} from "../lib/result-exploration";
 import type {WorkflowRun} from "../lib/workflow-tools";
 
-type Props = { onConversationChange?:(id:string)=>void; onHistoryOpen:(record:HistoryRecord)=>void;onHistoryCurrent:()=>void;onAnalyticalSession:(session:AnalyticalSession,conversationId:string,revision:number,activate:boolean,planSha:string|null)=>void; onResultView:(spec:ResultViewSpec)=>Promise<void>;onSubmittedRun:(run:WorkflowRun)=>Promise<void>; currentPlan: InterfacePlannerResult | null; currentSaved: SavedPlannerResult | null; visible: boolean; editsPending: boolean; onClose: () => void; onPlan: (plan: InterfacePlannerResult) => void; onSaved: (saved: SavedPlannerResult) => void; onRestore: (plan: SavedPlanInventory["plans"][number]) => Promise<void>; onScopeChange:()=>void; onTaskBusyChange:(busy:boolean)=>void };
+type Props = { onConversationChange?:(id:string)=>void; onHistoryOpen:(record:HistoryRecord)=>void;onHistoryCurrent:()=>void;viewedHistoryEntry?:string;onAnalyticalSession:(session:AnalyticalSession,conversationId:string,revision:number,activate:boolean,planSha:string|null,preservePanels?:boolean)=>void; onResultView:(spec:ResultViewSpec)=>Promise<void>;onSubmittedRun:(run:WorkflowRun)=>Promise<void>; currentPlan: InterfacePlannerResult | null; currentSaved: SavedPlannerResult | null; visible: boolean; editsPending: boolean; onClose: () => void; onPlan: (plan: InterfacePlannerResult, preservePanels?:boolean) => void; onSaved: (saved: SavedPlannerResult) => void; onRestore: (plan: SavedPlanInventory["plans"][number]) => Promise<void>; onScopeChange:()=>void; onTaskBusyChange:(busy:boolean)=>void };
 const storageKey = "actioncharter:planner-conversation:v1";
 function initialId() {
   try { const id = localStorage.getItem(storageKey); if (id && /^[a-f0-9]{32}$/.test(id)) return id; } catch { /* Storage is optional. */ }
   return newConversationId();
 }
-export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurrent,onAnalyticalSession, currentPlan: plan, currentSaved: saved, visible, editsPending, onClose, onPlan, onSaved, onRestore, onScopeChange, onTaskBusyChange, onSubmittedRun, onResultView }: Props) {
+export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurrent,viewedHistoryEntry,onAnalyticalSession, currentPlan: plan, currentSaved: saved, visible, editsPending, onClose, onPlan, onSaved, onRestore, onScopeChange, onTaskBusyChange, onSubmittedRun, onResultView }: Props) {
   const [id, setId] = useState(initialId);
   useEffect(()=>{onConversationChange?.(id);},[id,onConversationChange]);
   const [reloadVersion,setReloadVersion]=useState(0);
@@ -112,12 +113,12 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
         const expected = currentRef.current.plan?.plan_sha256;
         const stored = await saveGeneratedPlannerPlan(state.planner_result);
         if (active && currentRef.current.id === id && !currentRef.current.editsPending && currentRef.current.plan?.plan_sha256 === expected) {
-          callbacks.current.onPlan(state.planner_result);
+          callbacks.current.onPlan(state.planner_result,true);
           callbacks.current.onSaved(stored);
           setSubmissionNotice('Saved proposal restored. No new planning or execution. Recorded results are loaded separately when available.');
         }
       }
-      if(active&&currentRef.current.id===id&&!currentRef.current.editsPending&&state.analytical_session)callbacks.current.onAnalyticalSession(state.analytical_session,id,state.revision,['analytical_exploration','analytical_history_restore'].includes(state.context_usage?.model_request?.stage??''),state.planner_result?.plan_sha256??null);
+      if(active&&currentRef.current.id===id&&!currentRef.current.editsPending&&state.analytical_session)callbacks.current.onAnalyticalSession(state.analytical_session,id,state.revision,['analytical_exploration','analytical_history_restore'].includes(state.context_usage?.model_request?.stage??''),state.planner_result?.plan_sha256??null,true);
       if (active) setLoaded(true);
     }).catch((e: unknown) => { if (active) { setError(e instanceof Error ? e.message : "Conversation recovery failed"); setLoaded(true); } });
     return () => { active = false; };
@@ -184,8 +185,11 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
       setSubmissionState({id:receipt.submission.submission_id,status:receipt.submission.status,runId:receipt.submission.run_id});
       setSubmissionNotice(receipt.submission.finding);
       if(receipt.conversation && receipt.conversation.revision>=(conversationRef.current?.revision??0)){
-        setConversation(receipt.conversation);
-        if(receipt.conversation.planner_result)await publish(receipt.conversation.planner_result);
+        const state=receipt.conversation;
+        setConversation(state);
+        if(state.analytical_session&&state.context_usage?.model_request?.stage==='analytical_exploration'){
+          callbacks.current.onAnalyticalSession(state.analytical_session,identity,state.revision,true,state.planner_result?.plan_sha256??null);
+        } else if(state.planner_result) await publish(state.planner_result);
         if(receipt.run)await onSubmittedRun(receipt.run);
       }
       if(!['processing','starting'].includes(receipt.submission.status))rememberSubmission(null);
@@ -287,9 +291,9 @@ export function TextPlanner({ onConversationChange, onHistoryOpen,onHistoryCurre
       {conversation?.capability_candidate&&<CapabilityCandidateCard candidate={conversation.capability_candidate} enabled={conversation.acquisition_enabled} busy={busy||editsPending} onInstall={()=>void continueCapability(true)} onContinue={()=>void continueCapability(false)}/>}
       {conversation?.recipe_candidate&&<RecipeCandidateCard candidate={conversation.recipe_candidate} disabled={busy||editsPending}/>}
       {pendingMessage && <article className="planner-message role-user"><small>You · sending</small><p>{pendingMessage}</p><div className="conversation-skill-tags"><small>Selected skills</small>{selectedSkills.length ? selectedSkills.map((skill) => <span className="conversation-skill-tag" key={skill}>{skillLabel(skill)}</span>) : <span className="conversation-skill-tag">Automatic</span>}</div></article>}
-      {busy && <p className="intent-notice">{pendingMessage?(inspectOnSend?'Planning, checking scope and inspecting eligible data…':'Thinking and validating…'):'Saving conversation context…'}</p>}
+      {busy && pendingMessage && pendingSubmission ? <PlannerSubmissionProgress key={pendingSubmission} conversationId={id} submissionId={pendingSubmission}/> : busy && <p className="intent-notice">{pendingMessage?(inspectOnSend?'Planning, checking scope and inspecting eligible data…':'Thinking and validating…'):'Saving conversation context…'}</p>}
     </div>
-    <ChatWorkflowHistory id={id} revision={conversation?.revision??0} disabled={busy||editsPending||!loaded} onOpen={onHistoryOpen} onCurrent={onHistoryCurrent} onContinued={()=>{onHistoryCurrent();setError('');setReloadVersion(v=>v+1);}}/>
+    <ChatWorkflowHistory currentTitle={plan?.plan.summary} currentDigest={saved?.plan_sha256} viewedEntry={viewedHistoryEntry} id={id} revision={conversation?.revision??0} disabled={busy||editsPending||!loaded} onOpen={onHistoryOpen} onCurrent={onHistoryCurrent} onContinued={()=>{onHistoryCurrent();setError('');setReloadVersion(v=>v+1);}}/>
     {conversation?.agent_attempt&&<small role="status">Last agent attempt: {conversation.agent_attempt.mode} · {conversation.agent_attempt.metrics.model_calls} model calls. A failed attempt does not replace the saved workflow.</small>}
     {conversation?.agent_coordination&&<details className="task-agent-report"><summary>{conversation.agent_coordination.mode==='single'?'Single agent':'Three agents'} · {conversation.agent_coordination.metrics.model_calls} model calls</summary><p>{conversation.agent_coordination.metrics.elapsed_seconds}s · {conversation.agent_coordination.metrics.token_usage_complete?`${conversation.agent_coordination.metrics.prompt_tokens} input + ${conversation.agent_coordination.metrics.completion_tokens} output tokens`:'Token usage not fully reported'}</p>{conversation.agent_coordination.reviews.map((review,i)=><p key={i}>{review.role}: {review.assessment?.summary??review.finding}</p>)}</details>}
     {conversation?.context_usage?.model_request?.stage==='analytical_exploration'&&<small role="status">Analytical exploration · read-only calculations · workflow unchanged</small>}

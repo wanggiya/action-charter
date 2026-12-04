@@ -1,6 +1,155 @@
-# Work resume — first post published; integrate branch, then finish Phase 2 (2026-11-29)
+# Work resume — close Phase 2 (2026-12-03)
 
-Read **[PHASE_2_PLAN.md — Status and next steps](../docs/product-direction/PHASE_2_PLAN.md#status-and-next-steps-2026-11-29--read-first)**.
+**Read first:** [PHASE_2_PLAN.md — Closeout plan (2026-12-03)](../docs/product-direction/PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first).
+Owner decision 2026-12-03: the Claude/Codex comparison (X1/X2) is postponed until agent
+modes (Phase 4) are ready ([decision](../docs/decisions/2026-12-03-postpone-external-agent-comparison.md)).
+
+Next, in order: (1) owner commits the ~100 uncommitted files now on `main` through a
+branch and PR (screenshots in the repo root stay out); (2) agent records the 12-03
+benchmark, diagnoses the three new timeouts and `critic: unavailable`; (3) confirmation
+suite run on merged `main`; (4) owner checks: launcher/history, worksheet reuse,
+diabetes report in Studio, one real CAD drawing; (5) owner confirms deferrals and Docker
+mode; (6) `docs/PHASE_2_CLOSEOUT.md`. Then Phase 3 starts with `PHASE_3_PLAN.md`.
+
+# Work resume — Phase 2 acceptance after GIS integration
+
+Closeout logs are under `tmp/p2-closeout/run-5uN0w9`. The full test suite
+passed all 3,340 tests. The frozen 27-task `qwen3.5:9b` run recorded 17 passes,
+2 failed checks, 4 timeouts, 1 skipped local-data case and 3 declared
+capability gaps. The previous run recorded 16 passes and one timeout.
+Critic review was unavailable on the new run's completed workflows.
+
+In disposable PostGIS, the converted Gipuzkoa topographic tile passed
+governed load and validation. An independent SQL query confirmed 2,756 rows,
+SRID 25830, and the same extent as the GeoPackage. The Malá Strana workflow
+returned `validation_failed` only on `single_geometry_type` and
+`geometry_type_matches_metadata`. Independent SQL confirmed all 21,817
+rows, SRID 5514, and the source extent. A temporary split by exact geometry
+type passed governed validation in four tables: 19,153 LineStrings,
+1,156 MultiLineStrings, 1,507 Points and one MultiPoint. This was an
+operator-authored fixture run. Automatic splitting was not added.
+
+Before Phase 2 closes, run final owner acceptance in Studio on the full
+diabetes CSV with its codebook and on a real CAD drawing. Verify the saved
+workflow, recorded results, report and history after reload. Use the
+[diabetes acceptance flow](../docs/DIABETES_REAL_TEST_FLOW.md) and the
+[survey DXF checks](../docs/product-direction/SHOWCASE_WORKLOADS.md#malá-strana-cadastral-dxf-acceptance).
+
+The latest owner DXF failure had no matching saved proposal. Two recent
+planner rejections each used 31 schemas after correction; their diagnostics
+contain no source path or detailed policy finding. Explicit DXF-to-GeoPackage
+requests now start with vector schemas and a focused prompt for the declared
+source EPSG. A fresh Studio conversion is still needed to verify this path
+with the owner's model.
+
+The next failed retry was handled by the same API process that was already
+running before the DXF prompt change. A temporary real-model check on the
+updated source used the exact Studio prompt and JPII-c drawing with
+`qwen3.5:4b`. The two-schema DXF profile returned a validated inspection
+and approval-gated conversion proposal in one call (37.8 seconds), with
+the exact path, fresh output and source EPSG:25830. No conversion was
+executed in this check. Restart the API through the normal launcher before
+the final Studio acceptance.
+
+The owner reported that the DXF retry worked. Studio's chat workflow history
+now shows the current proposal summary, groups recorded versions under
+expandable headings, and identifies the viewed snapshot. Opening history
+closes the review and results panels so the history list can be seen.
+
+December 3 Phase 2 checks reproduced the full diabetes reference and protected
+count fixture results. The five Docker-mode follow-ups stopped at worker
+dispatch because Docker was unavailable from WSL. The separately selectable
+bounded local runtime completed all five verified real-model attempts. The
+repeatable runner is [documented in the diabetes acceptance flow](../docs/DIABETES_REAL_TEST_FLOW.md#december-3-full-file-recheck).
+The overwrite case now produces an explicit policy refusal, and both benchmark
+fixture tests for model-request isolation and Planner/Critic forwarding passed.
+
+P2-E2 now has read-only DXF inspection. Both official Gipuzkoa drawings passed
+CLI and Planner → reviewed Execute checks in disposable workspaces. The
+topographic drawing reported 2,756 features across 33 CAD layer names, and
+the 3D drawing reported 1,183 features across 514 names. Both report unknown
+CRS. Report and its exports now show recorded CAD results. A new inspection of
+either exact Gipuzkoa file records a source-backed, unconfirmed EPSG:25830
+recommendation. Studio report, Markdown download, and Map CRS status passed a
+disposable browser run with the real topographic file. Both verified drawings
+now record a bounded line preview. Studio opens it in local coordinates, and
+browser-local CRS confirmation makes the optional basemap available.
+Confirmation, restoration on tab return and clearing passed the Studio check.
+Governed GeoPackage conversion now accepts an explicit DXF source EPSG and
+retains the original coordinates and CAD attributes. Both official tiles
+passed conversion checks, including Z preservation for the elevation tile.
+The topographic Studio journey passed Planner, CRS review, authorization,
+execution and Report. CAD blocks, parcel coverage and PostGIS acceptance
+remain open. The official Malá Strana cadastral drawing now passes inspection
+and EPSG:5514 GeoPackage conversion with 21,817 decoded features. Its raw
+format contains BLOCK/INSERT records, while the decoded polygons are absent.
+Parcel polygon construction, feature mapping and block semantics still need
+acceptance.
+See the [survey DXF reference](../docs/product-direction/SHOWCASE_WORKLOADS.md#real-survey-dxf-reference-for-p2-e2).
+
+PR #104 merged the GIS integration into `main` at `6845172`. The six
+redacted history scan findings were verified as false positives. On that
+revision, the disposable launcher preflight and all seven saved-history
+tests passed. The owner still needs to open a known saved run using the
+normal launcher. Studio now labels the sidebar entry **Run history** and
+opens saved run results, checks and the recorded graph from that entry.
+The actual-API GeoPackage browser rehearsal verified reopening after reload
+using a fixture model. Real-model remeasurement is complete on the merged
+revision. [B5](../benchmarks/results/README.md#november-30-remeasurement-on-merged-main)
+improved from 8 to 13 passes, with 14 advisory model timeouts and one
+incomplete review at a task deadline. The [GIS pilot](../docs/product-direction/GIS_DEMO_SCORECARD.md#later-observations)
+verified 8 cases with completed review, one more than before. P2-O should
+expose planning failures, verification evidence and review timeouts as
+distinct stages. The initial Results timeline for execution, step checks and
+advisory review passed the disposable GeoPackage browser check. That check
+also exercises the display of a simulated review timeout with validation
+intact. The timeline now reads Planner timing and reported tokens for a
+directly linked submission. The chat uses a scoped Planner event stream with
+a read-only polling fallback. Fixtures verified stream delivery, correction
+stage display, run linkage and exclusion of an unrelated model call. A local
+`qwen3:4b-instruct` browser request showed live progress and then failed
+with `planner_scope_incomplete` before executing the requested GeoPackage
+layer conversion. Durable execution and review now stream change
+notifications with a polling fallback, verified in the disposable browser
+journey. Owner saved-history acceptance and the full-file diabetes journey
+are the next manual gates. The measured correctness and refusal targets
+remain open in the Phase 2 plan.
+
+The full diabetes file passed independent numerical checks on a disposable
+copy. The first local-model requests produced no run. After extending the
+existing read-only codebook profile route, the same opening request produced
+a valid profile and completed after Execute. Field guidance and the report
+covered the full file. The local-model exploration follow-up now reuses
+scoped field guidance and requires the same source fingerprint. Bounded
+field selection and a compact explanation prompt resolved the earlier
+partial attempts. One full-file follow-up completed with
+`qwen3:4b-instruct` in two model calls and 27 seconds. Owner report
+review and repeatability remain open.
+Studio now shows the recorded grouping, numeric measures and distinct-count
+fields in the readiness report. The synthetic browser fixture exercises the
+saved groups and Markdown/PDF download. Owner review uses the real local
+report before the five-run acceptance series.
+Studio protected-release acceptance now covers synthetic threshold cases.
+The fixed partition is withheld in tables, charts and downloads at 10/12;
+at 11/12 the 23-row denominator and both shares agree across views.
+The [December 1 targeted rerun](../benchmarks/results/README.md#december-1-targeted-phase-2-rerun)
+restored the vector-conversion pass and explicit format and shell refusals.
+The frozen overwrite prompt still scored as no proposal. An explicit
+source replacement request is refused and regression-tested. The full
+27-task development rerun reached 16 passes, preserving all earlier
+passes, with one whole-task timeout and a 56.5-second attempted-case median.
+Four of five explicit refusals passed. In paired Critic tests, both 15-second
+reviews timed out. At 60 seconds vector conversion review completed in 54.9 s
+and regression review timed out. Both runs retained their verified results.
+[Full-suite evidence](../benchmarks/results/README.md#december-2-utc-full-phase-2-rerun)
+The Studio rail uses a shield with a **Run history** tooltip, separate from
+scoped **Chat workflows** on the graph toolbar. Studio opens at readable
+zoom and offers Fit entire graph for the overview. See the
+[manual flow](../docs/DIABETES_REAL_TEST_FLOW.md).
+
+## GIS integration evidence (2026-11-29)
+
+Read **[PHASE_2_PLAN.md — Status and next steps](../docs/product-direction/PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first)**.
 - **A. Before Git** (branch `feat/gis-demo-studio`, 165 uncommitted files): independent
   check 2026-11-29 — `make test` 24 failed / 3,304 passed; strict layers, compatibility,
   interface build passed; no secret patterns in the diff. One agent fixes the failures

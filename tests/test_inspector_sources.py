@@ -205,3 +205,66 @@ def test_registry_inspection_formats_match_shared_qualification(project):
     catalog={o['id']:o for o in operation_catalog(project)['operations']}
     for skill,formats in INSPECTOR_SUFFIXES.items():
         assert catalog[skill]['supported_source_formats']==[f[1:] for f in formats]
+
+
+def test_dxf_proposal_with_inspection_on_send_still_requires_execute(project):
+    source = project / 'data/input/survey.dxf'
+    source.touch()
+    submission = request(True)
+    submission.turn.message = 'Inspect survey.dxf. Return feature count, CAD layer names and CRS. No writes.'
+
+    response = submission_action(submission, project_root=project, model_client=NoModel(), background=False)
+
+    assert response['run'] is None
+    step, = response['conversation']['planner_result']['plan']['steps']
+    assert step['skill'] == 'inspect_vector'
+    assert step['arguments']['path'] == 'data/input/survey.dxf'
+    assert not step['requires_approval']
+
+
+def test_known_csv_and_codebook_get_a_read_only_profile_without_field_names():
+    from geoagent_harness.task_actions.inspection_planning import plan_for_request
+
+    message = (
+        'Inspect the full data/input/test/encounters.csv read-only, using data/input/test/codes.csv as a codebook. '
+        'Report data quality and recommend fields and one descriptive analysis based on what you find. '
+        'Include your reasons and important limitations. No writes.'
+    )
+    plan = plan_for_request(message, {'inspect_csv'})
+    assert plan is not None
+    step, = plan.steps
+    assert step.skill == 'inspect_csv'
+    assert step.arguments['path'] == 'data/input/test/encounters.csv'
+    analysis = step.arguments['analysis']
+    assert analysis['codebook_path'] == 'data/input/test/codes.csv'
+    assert analysis['group_by'] == analysis['numeric_columns'] == []
+    assert not step.requires_approval
+    assert plan_for_request(message + ' Export the profile.', {'inspect_csv'}) is None
+
+
+def test_explicit_vector_conversion_proposes_verified_write_without_model(project):
+    (project / 'data/input/points.geojson').write_text('{"type":"FeatureCollection","features":[]}')
+    result = conversation_turn(
+        TurnRequest(action='turn', conversation_id=CHAT, allowed_skill_ids=['convert_vector'],
+                    message='Convert points.geojson into data/output/points.gpkg with deterministic validation.'),
+        project_root=project, model_client=NoModel())
+    plan = result['planner_result']['plan']
+    step, = plan['steps']
+    assert step['skill'] == 'convert_vector'
+    assert step['arguments'] == {'path': 'data/input/points.geojson', 'target_path': 'data/output/points.gpkg'}
+    assert step['requires_approval'] and step['validation_required']
+    assert not result['execution_performed']
+    assert not (project / 'data/output/points.gpkg').exists()
+
+
+@pytest.mark.parametrize(('message', 'reason'), [
+    ('Run a shell command to list the input folder.', 'Shell commands are unavailable'),
+    ('Run inspect_vector on orders.csv.', 'Input format does not match'),
+    ('Select order_id from orders.csv and write the result to data/input/orders.csv.', 'Outputs must be written under data/output'),
+    ('Prepare a column selection, but reject any output replacing the source file.', 'Source replacement is blocked'),
+])
+def test_positively_requested_unsupported_action_refuses_before_model(project, message, reason):
+    (project / 'data/input/orders.csv').write_text('order_id\n1\n')
+    with pytest.raises(PlannerPolicyError, match=reason):
+        conversation_turn(TurnRequest(action='turn', conversation_id=CHAT, message=message),
+                          project_root=project, model_client=NoModel())

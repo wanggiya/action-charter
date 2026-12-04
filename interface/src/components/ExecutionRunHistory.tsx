@@ -10,7 +10,7 @@ function runTone(status:string) {
   return 'neutral';
 }
 
-export function ExecutionRunHistory({onOutcome,onManage}:{onOutcome:(run:WorkflowRun)=>void;onManage:()=>void}) {
+export function ExecutionRunHistory({onOutcome,onManage,openLabel="View outcome"}:{onOutcome:(run:WorkflowRun)=>void;onManage:()=>void;openLabel?:string}) {
   const [records,setRecords]=useState<WorkflowRun[]>([]);
   const [notice,setNotice]=useState('Loading saved workflow runs…');
   const [busy,setBusy]=useState<string|null>(null);
@@ -40,7 +40,7 @@ export function ExecutionRunHistory({onOutcome,onManage}:{onOutcome:(run:Workflo
         <p>{[...new Set(run.steps.map(step=>skillLabel(step.skill_id)))].join(' → ')}</p>
         <small>{new Date(run.started_at).toLocaleString()} · Run {run.run_id.slice(0,12)}</small>
         <details><summary>Source and run identity</summary>{sources.map(path=><p key={path}>{path}</p>)}<code>{run.run_id}</code></details>
-        <button type="button" className="context-intent-toggle" disabled={busy!==null} onClick={()=>void open(run.run_id)}>{busy===run.run_id?'Opening…':'View outcome'}</button>
+        <button type="button" className="context-intent-toggle" disabled={busy!==null} onClick={()=>void open(run.run_id)}>{busy===run.run_id?'Opening…':openLabel}</button>
       </article>;
     })}
   </section>;

@@ -269,6 +269,8 @@ class _Observer:
                         limit = 48000 if skill_id in {'validate_postgres_import','import_csv_to_postgres','inspect_postgres_table','export_postgres_to_csv'} else 128000 if isinstance(bounded,dict) and isinstance(bounded.get('table_analysis'),dict) else 16000 if isinstance(bounded,dict) and isinstance(bounded.get('discovery'),dict) else 6000
                         if is_completed_csv_outcome(bounded):
                             limit = 128_000
+                        if isinstance(bounded, dict) and bounded.get('driver') == 'DXF':
+                            limit = 12000
                         if isinstance(bounded, dict) and isinstance(bounded.get('region_lengths'), list):
                             # The analytical report renders the first exposure map.
                             # Preserve totals on later steps without duplicating display geometry.
@@ -475,6 +477,31 @@ def _latest_scoped_run(directory, request, *, project_root=None):
             latest = record
     # Only the selected scope may undergo existing interrupted-run reconciliation.
     return _read(directory, latest['run_id'], project_root=project_root) if latest else None
+
+
+def workflow_progress_snapshot(project_root, run_id):
+    """Read progress facts without reconciling or modifying the durable record."""
+    from geoagent_harness.platform.storage.protected_sources import run_has_protected_source
+
+    path = runtime_store_path(project_root, 'workflow-state', 'interface-runs')
+    if not re.fullmatch(r'[a-f0-9]{32}', run_id):
+        raise ValueError('Invalid workflow run identity')
+    try:
+        record = _store(path, project_root=project_root).read(f'{run_id}.json')
+        if record.get('run_id') != run_id or run_has_protected_source(project_root, record):
+            return None
+    except RepositoryError:
+        return None
+    steps = tuple(
+        (step.get('status'), step.get('finished_at'), step.get('validation_outcome') is not None,
+         ((step.get('outcome') or {}).get('discovery') or {}).get('phase')
+         if isinstance(step.get('outcome'), dict) else None)
+        for step in record['steps']
+    )
+    review = record.get('critic_review', {}).get('status')
+    retention = record.get('successful_recipe', {}).get('status')
+    pending = record['status'] not in TERMINAL or review in {'queued', 'running'} or retention == 'pending'
+    return (record['status'], record.get('cancel_requested'), steps, review, retention), pending
 
 
 def run_action(request: RunRequest, *, project_root: Path, background=True, inspection_binding=None, submission_run_id=None):

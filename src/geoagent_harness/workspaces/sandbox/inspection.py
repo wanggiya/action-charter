@@ -9,7 +9,7 @@ from geoagent_harness.contracts.inspection_formats import INSPECTOR_SUFFIXES, so
 # Closed execution adapters: registry read-only status alone is insufficient.
 INSPECTION_CONTRACTS = {
     'inspect_csv': {'suffixes': INSPECTOR_SUFFIXES['inspect_csv'], 'version': 'csv-stream-v2', 'max_file_bytes': 1024**3, 'seconds': 120},
-    'inspect_vector': {'suffixes': INSPECTOR_SUFFIXES['inspect_vector'], 'version': 'vector-discovery-v2', 'metadata_package_bytes': 1024**3, 'metadata_suffixes': ('.gpkg','.shp'),
+    'inspect_vector': {'suffixes': ('.geojson', '.gpkg', '.shp'), 'version': 'vector-discovery-v2', 'metadata_package_bytes': 1024**3, 'metadata_suffixes': ('.gpkg','.shp'),
                        'max_file_bytes': 8 * 1024**2, 'max_package_bytes': 32 * 1024**2,
                        'max_features': 10000, 'max_layers': 8, 'max_fields': 100},
     'inspect_raster': {'suffixes': INSPECTOR_SUFFIXES['inspect_raster'], 'version': 'raster-discovery-v2', 'metadata_package_bytes': 1024**3, 'metadata_bands': 128,

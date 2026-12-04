@@ -76,15 +76,23 @@ def _table(headers, rows):
     return '\n'.join(['| ' + ' | '.join(map(_cell, row)) + ' |' for row in [headers, ['---'] * len(headers), *rows]])
 
 
-def render_report(a):
+def render_report(a, query=None):
     """Measured findings only. Agent interpretations stay in their own evidence records."""
     parts = ['# Data readiness and findings', '## Source and analysis scope',
         _table(['Source', 'SHA-256', 'Source rows', 'Matching rows'], [[a.source, a.source_sha256, a.source_rows, a.matching_rows]]),
         'Complete selected-file scan; row counts and percentage denominators use matching records, not preview rows. Distinct entities are reported separately. Population/sample provenance is unverified; no extrapolation is made.',
         'Selection: ' + _cell(json.dumps(a.selection, sort_keys=True)),
         'Filters: ' + _cell(json.dumps(a.filters, sort_keys=True)),
-        'Missing values: empty analytical cells plus explicitly declared tokens ' + _cell(json.dumps(a.missing_policy, sort_keys=True)) + '. No imputation.',
-        '## Readiness checks', _table(['Check', 'Status', 'Recorded finding'], [[c.name, c.status.replace('_', ' ').capitalize(), c.finding] for c in a.checks]),
+        'Missing values: empty analytical cells plus explicitly declared tokens ' + _cell(json.dumps(a.missing_policy, sort_keys=True)) + '. No imputation.']
+    measures = [(label, (query or {}).get(key) or []) for label, key in (
+        ('Group rows by', 'group_by'), ('Summarize valid numerical values', 'numeric_columns'),
+        ('Count distinct nonmissing values', 'distinct_columns'),
+    )]
+    selected = [(label, ', '.join(names)) for label, names in measures if names]
+    if selected:
+        parts += ['## Recorded calculation', _table(['Method', 'Selected fields'], selected),
+                  'Row counts describe matching records. Distinct counts describe unique nonmissing field values.']
+    parts += ['## Readiness checks', _table(['Check', 'Status', 'Recorded finding'], [[c.name, c.status.replace('_', ' ').capitalize(), c.finding] for c in a.checks]),
         '## Field coverage', _table(['Field', 'Observed type', 'Role', 'Missing', '% matching', 'Distinct'],
             [[f.name, f.observed_type, f.role, f.missing, None if f.missing_percent is None else round(f.missing_percent, 4), f.distinct] for f in a.fields])]
     numbers = [f for f in a.fields if f.numeric_count is not None]
@@ -193,7 +201,7 @@ def build_assessment(result, *, max_bytes=48000):
     if statistical_report:
         a.omissions['statistical_report'] = 0
     while True:
-        a.report_markdown = render_report(a)+coverage
+        a.report_markdown = render_report(a, query)+coverage
         if statistical_report:
             a.report_markdown += '\n## Statistical method details\n\n' + statistical_report
         if basic_report:

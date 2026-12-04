@@ -1,5 +1,62 @@
 # Phase 2 integration
 
+- Keep Studio Run history open while a saved analytical chat is restoring
+  and recover analytical results from the last submission without reopening
+  its earlier workflow proposal.
+
+- Align Studio workflow icons to a fixed column beside the operation title.
+
+- Open verified DXF conversion maps using the GeoPackage's reviewed CRS,
+  including EPSG:5514 for the Malá Strana cadastral drawing.
+
+- Raise the bounded DXF inspection limit to 50,000 decoded features so a
+  complete official cadastral drawing can be inspected and converted.
+
+- Open the verified converted survey map directly from Results and route the
+  Critic link directly from the workflow outcome to its advisory block.
+
+- Map the verified GeoPackage output of a completed Gipuzkoa DXF conversion.
+  Give survey inspection, vector export and Critic review distinct Studio icons.
+
+- Convert DXF drawings to a new GeoPackage with an explicitly reviewed source
+  EPSG and validate coordinate values, elevation and CAD attributes.
+
+- Show a bounded drawing preview for the two verified Gipuzkoa DXFs.
+  A display-only CRS confirmation enables their optional basemap.
+
+- Include recorded DXF inspection facts in workflow reports and explain the
+  publisher-backed CRS recommendation for the two known Gipuzkoa survey tiles.
+
+- Inspect raw DXF drawings through reviewed Execute or `inspect-vector`.
+  Results show feature counts, extents, unknown CRS and bounded CAD layer counts.
+
+- Prepare exact single-layer vector conversions through the existing
+  deterministic proposal service. Give explicit refusals for shell execution,
+  incompatible readers and requests to write a selected table under input.
+- Show charts and offer Markdown downloads for saved protected group releases.
+  Withheld releases expose neither group values nor denominators.
+- Include separately recorded regression and correlation tables in the
+  readiness report and downloads when the saved report only lists coverage.
+- Show the graph when opening a prior Studio chat workflow and restore the
+  current graph's selection and inspector when returning.
+- Show selected descriptive calculations and their scope in the Studio
+  readiness report and its Markdown/PDF exports.
+- Reuse saved full-file inspection guidance in descriptive follow-ups, bind
+  calculations to the recorded source, and preserve findings if explanation
+  stops.
+- Open Studio graphs at readable zoom with stronger block contrast and keep
+  the saved-run navigation as a shield icon.
+- Clarify Studio's Runs and Chat workflows controls, and recognize a
+  read-only full-table codebook inspection request with field guidance.
+- Show recorded execution, step checks and advisory review separately in
+  the Results run timeline.
+- Show scoped Planner progress while sending and link recorded Planner timing
+  and reported input and output tokens to saved runs where available.
+- Stream active Planner progress to the chat, with a read-only polling fallback.
+- Stream durable execution and review changes to the Results view.
+- Label Studio’s Run history and reopen saved workflow results, checks and
+  the recorded graph from one run selection.
+
 - Restore isolated analytical worker compatibility by enforcing protected CSV
   checks at the host read boundary.
 - Add protected group releases for verified CSV inputs in the operator CLI,

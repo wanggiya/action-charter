@@ -12,13 +12,41 @@ ANALYTICAL_PLANNING_REVISION = 'table-profile-routing-v2'
 
 FIELDS={
     'inspect_csv':{'metadata','row count','column names','columns','preview','a preview'},
-    'inspect_vector':{'metadata','feature count','fields','crs','bounds','geometry type','layer names','driver'},
+    'inspect_vector':{'metadata','feature count','fields','crs','bounds','geometry type','layer names','cad layer names','driver'},
     'inspect_raster':{'metadata','crs','width','height','dimensions','band count','bands','bounds','resolution','driver','nodata'},
 }
-FILENAME=r'[^\s,;]+\.(?:csv|tsv|xlsx|jsonl|ndjson|json|geojson|gpkg|shp|tiff|tif)'
+FILENAME=r'[^\s,;]+\.(?:csv|tsv|xlsx|jsonl|ndjson|json|geojson|gpkg|shp|tiff|tif|dxf)'
 FIELD='|'.join(sorted(set.union(*FIELDS.values()),key=len,reverse=True))
 PATTERN=re.compile(r'\s*inspect\s+(?P<files>'+FILENAME+r'(?:\s*,\s*'+FILENAME+r'|\s+and\s+'+FILENAME+r'){0,3})\.?\s*'
     r'(?:return\s+(?P<fields>(?:'+FIELD+r')(?:\s*(?:,|and)\s*(?:'+FIELD+r'))*)\.\s*)?(?:no writes\.?\s*)?',re.I)
+
+
+def explicit_vector_conversion(message, available):
+    """Map an exact single-layer file conversion request into a proposal."""
+    dxf = re.fullmatch(
+        r'\s*(?:please\s+)?convert\s+(?P<source>[\w./-]+\.dxf)\s+'
+        r'(?:to|into)\s+(?P<target>data/output/[\w./-]+\.gpkg)\s+'
+        r'using source CRS EPSG:(?P<epsg>[1-9][0-9]{0,8}) with deterministic validation\.?\s*',
+        message, re.I)
+    match = re.fullmatch(
+        r'\s*(?:please\s+)?convert\s+(?P<source>[\w./-]+\.(?:geojson|shp))\s+'
+        r'(?:to|into)\s+(?P<target>data/output/[\w./-]+\.gpkg)\s+with deterministic validation\.?\s*',
+        message, re.I) or dxf
+    if not match or 'convert_vector' not in available:
+        return None
+    try:
+        source = relative_path(match['source'], 'input')
+        target = relative_path(match['target'], 'output')
+    except ValueError:
+        return None
+    arguments = {'path': source, 'target_path': target}
+    if dxf:
+        arguments['source_epsg'] = int(dxf['epsg'])
+    return WorkflowPlan(summary='Convert vector format and verify the output', steps=[
+        PlanStep(step_id='step_1', skill='convert_vector', purpose='Convert the selected layer and validate the GeoPackage',
+                 arguments=arguments, requires_approval=True,
+                 validation_required=True, expected_artifacts=[target], depends_on=[]),
+    ])
 
 
 def plan_for_request(message,available):
@@ -58,11 +86,13 @@ def plan_for_request(message,available):
             purpose='Aggregate the complete source into a fresh CSV; explicit authorization required',arguments=arguments,depends_on=[])])
     profile = re.fullmatch(
         r'\s*(?:profile|inspect)\s+(?:the full\s+)?(?P<path>[^\s;]+\.(?:csv|tsv))'
-        r'(?:\s+using\s+(?P<codebook>[^\s;]+\.csv))?\.\s*'
+        r'(?:\s+read[- ]only)?,?(?:\s+using\s+(?P<codebook>[^\s;]+\.csv)(?:\s+as (?:a|the) codebook)?)?\.\s*'
         r'(?:group by (?P<groups>[a-zA-Z0-9_, ]+)\.\s*)?'
         r'(?:summarize (?P<numeric>[a-zA-Z0-9_, ]+)\.\s*)?'
         r'(?:count distinct (?P<distinct>[a-zA-Z0-9_, ]+)\.\s*)?'
-        r'(?:recommend fields and a descriptive analysis\.\s*)?'
+        r'(?:(?:report data quality and )?recommend fields and (?:a|one) descriptive analysis'
+        r'(?: based on what you find)?\.\s*)?'
+        r'(?:include (?:your )?reasons and (?:important )?limitations\.\s*)?'
         r'(?:no writes\.?\s*)?', message, re.I)
     if profile and 'inspect_csv' in available and (profile['codebook'] or re.match(r'\s*profile\b', message, re.I)):
         try:
@@ -112,7 +142,9 @@ def save_turn(root,path,state,request,base,selected,available,models,plan):
                     step.requires_approval |= previous.requires_approval
                     step.validation_required |= previous.validation_required
     read_only = all(s.skill.startswith('inspect_') for s in plan.steps)
-    result=PlannerResult(model='deterministic-inspection-v1' if read_only else 'deterministic-table-v1',original_request=request.message,
+    vector_conversion = plan.steps[0].skill == 'convert_vector'
+    stage = 'deterministic_inspection' if read_only else 'deterministic_conversion' if vector_conversion else 'deterministic_table'
+    result=PlannerResult(model=stage.replace('_', '-') + '-v1',original_request=request.message,
         context_references=[],plan=plan)
     c._check(result,root)
     from geoagent_harness.core.policy.plan import validate_plan_policy
@@ -124,9 +156,8 @@ def save_turn(root,path,state,request,base,selected,available,models,plan):
             from geoagent_harness.contracts.errors import InterfaceApiError
             raise InterfaceApiError('Conversation changed; reload before sending')
         provenance={'task_id':state.active_task_id,'conversation_id':request.conversation_id if state.active_task_id else None}
-        read_only = all(s.skill.startswith('inspect_') for s in plan.steps)
         reply = ('Exact inspection workflow prepared without a model call. Execution status is recorded separately in Outcome.' if read_only
-                 else 'Exact table workflow prepared without a model call. Review the output, enable writes, Authorize and Execute.')
+                 else 'Exact file workflow prepared without a model call. Review the output, enable writes, Authorize and Execute.')
         state.messages.extend([c.Entry(role='user',content=request.message,selected_skill_ids=selected,**provenance),
             c.Entry(role='assistant',content=reply,plan_skill_ids=list(dict.fromkeys(step.skill for step in plan.steps)),**provenance)])
         state.planner_result=result;state.selected_skill_ids=selected;state.allowed_skill_ids=available
@@ -136,7 +167,7 @@ def save_turn(root,path,state,request,base,selected,available,models,plan):
         state.context_usage={'history_enabled':request.use_history,'included_messages':0,'omitted_messages':len(state.messages)-2,
             'excerpts_truncated':False,'prompt_bytes':0,'prompt_limit_bytes':c.MAX_PROMPT_BYTES,
             'current_workflow_included':False,'opening_message_included':False,
-            'model_request':{'planner_contract':c.PLANNER_CONTRACT_REVISION,'stage':'deterministic_inspection' if read_only else 'deterministic_table',
+            'model_request':{'planner_contract':c.PLANNER_CONTRACT_REVISION,'stage':stage,
                 'prompt_bytes':0,'supplied_schema_count':0,'available_operation_count':len(available),
                 'retrieved_method_count':0,'elapsed_seconds':monotonic()-started,'model_calls':0}}
         state.revision+=1;state.task_title=state.messages[0].content[:160]

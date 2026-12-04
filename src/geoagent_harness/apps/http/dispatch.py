@@ -18,6 +18,8 @@ GET_ROUTES = (
     ('exact', '/api/v1/model-status', settings.get_2_model_status),
     ('exact', '/api/v1/models', settings.get_3_models),
     ('exact', '/api/v1/providers', settings.get_providers),
+    ('regex', '/api/v1/planner/progress/([a-f0-9]{32})/([a-f0-9]{32})', conversations.get_submission_progress),
+    ('regex', '/api/v1/workflow/progress/([a-f0-9]{32})', workflows.get_workflow_progress),
     ('exact', '/api/v1/tasks', history.get_0_tasks),
     ('regex', '/api/v1/tasks/(task-[a-z0-9][a-z0-9_-]{0,63})/context', history.get_task_match),
     ('regex', '/api/v1/tasks/(task-[a-z0-9][a-z0-9_-]{0,63})/relationships', history.get_relationship_match),

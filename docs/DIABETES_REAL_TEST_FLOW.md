@@ -1,5 +1,96 @@
 # Real diabetes sample — frontend acceptance flow
 
+## Phase 2 full-file Studio acceptance
+
+### December 3 full-file recheck
+
+The independent CSV oracle and temporary workflow agreed on 101,766 encounters
+in 50 columns, 71,518 distinct patients, 16,773 repeated patients, and zero
+exact duplicate rows. The protected-count regression suite passed on fixtures.
+Five read-only attempts using `qwen3:4b-instruct` on loopback completed the
+full-file codebook profile and report. Their follow-ups stopped at Docker
+dispatch because Docker was unavailable from this WSL distro. These attempts
+do not satisfy the four-of-five end-to-end gate.
+
+Five fresh bounded-local workspaces completed both turns with the same
+`qwen3:4b-instruct` settings (one smoke run followed by four repetitions).
+The follow-ups used two model calls and three read-only tools each. End-to-end
+elapsed time ranged from 33.71 to 37.75 seconds under this test setup.
+The report and computed counts were checked against the full source.
+The backend four-of-five gate passed for the explicit local runtime.
+Docker isolation and manual Studio report review remain open.
+
+The Studio protected-release threshold check passed with synthetic fixtures.
+Withheld results exposed neither group values nor denominators in the table,
+chart, JSON or Markdown. The released fixture showed the independently
+checked denominator and percentages.
+
+The full-file Studio browser rehearsal used the installed loopback model and
+the bounded local runtime on a disposable copy. The inspection and
+descriptive follow-up reports contained the full-file denominator in both
+Markdown and PDF. The protection check above used separate synthetic inputs.
+The browser also reopened the saved inspection after a reload while the
+analytical chat restore was deliberately delayed. The report was restored
+with no additional workflow start or authorization request.
+
+From the project directory, the repeatable backend check uses the two local
+files under `data/input/test` and prints one bounded result per attempt.
+
+```bash
+.venv/bin/python scripts/real_data_tests/diabetes_phase2_acceptance.py --runtime local
+```
+
+Use `--runtime docker` with the built analytical worker to evaluate that
+runtime independently. A backend pass still leaves the Studio report and
+export acceptance for the operator.
+
+Start a fresh Studio chat with a local model and writes off. Send:
+
+> Inspect the full data/input/test/diabetic_data.csv read-only, using
+> data/input/test/IDS_mapping.csv as a codebook. Report data quality and
+> recommend fields and one descriptive analysis based on what you find.
+> Include your reasons and important limitations. No writes.
+
+Use **Execute** when the profile is ready. The codebook profile requires
+reviewed execution even with Inspect on send enabled. In Results and the
+downloaded analytical report, check the full-file scope, 101,766 encounters,
+71,518 distinct patients, missingness, duplicate evidence and field guidance.
+Use the shield in the Studio rail (tooltip **Run history**) to reopen the recorded workflow after reload.
+**Chat workflows** opens the versions attached to the current conversation.
+
+Then ask the Planner to explore the same explicit full source, choose one
+descriptive analysis from the recorded fields, and report the evidence and
+limitations. A partial analytical session is an incomplete attempt. Check
+its action history and retain any useful observations. Count a success only
+after the calculation and readable report are verified.
+
+> Explore data/input/test/diabetic_data.csv using the recorded inspection.
+> Choose a descriptive analysis based on the observed fields. Report the
+> evidence and limitations. No writes.
+
+For this follow-up, the backend binds the new read to the saved source
+fingerprint, reuses the historical field guidance, and assesses the file
+before asking for a small field selection. Individual identifiers are
+eligible for distinct counts. The explanation receives a bounded projection
+of the completed calculation. The analytical outcome retains the full
+record if the explanation is incomplete.
+
+In **Report**, compare **Recorded calculation** against **Groups** or
+**Columns**. The report names the selected fields and separates the row
+denominator from distinct nonmissing values. **Planner explanation** is
+advisory and stays in Studio. Markdown and PDF export the same recorded
+findings. A 20,000-row synthetic browser check tests the grouped denominator,
+report download, and Markdown parity with the CLI.
+
+Automated evidence: the independent full-file calculation harness reproduced
+encounter/patient totals, quality and grouped results in a temporary
+workspace. The updated prompt produced a completed read-only profile, field
+guidance, and an analytical report via the shared execution service. Earlier
+`qwen3:4b-instruct` follow-ups stopped at selection, identifier grouping or
+explanation. The final run completed the full-file calculation and
+explanation in two model calls and 27 seconds on a disposable copy. Studio
+report review and repeated acceptance remain open.
+
 2026-10-29: the **full supplied file is the real acceptance target**. The sample-scale
 flow below remains a preliminary/reference journey. Follow the new
 [readiness and full-data acceptance](READINESS_ASSESSMENT_AND_FULL_DATA_TEST.md) before
@@ -392,13 +483,19 @@ The formal inference test still needs an explicit question and a method that
 handles repeated patients. Keep the rehearsal private until small-cell
 suppression is verified across shared outputs.
 
-For a separate inference check, request read-only linear regression with
+The descriptive follow-up does not request a P-value. For a separate
+inference check, request read-only linear regression with
 `time_in_hospital` as the outcome, `num_lab_procedures` as the predictor, and
 cluster covariance by `patient_nbr`. The bounded worker completed this
 specification on 101,766 encounters in 71,518 clusters. Check Results →
 Statistics → Regression for the coefficient, clustered standard error,
 confidence interval and P-value. The tested P-values rounded to zero in the
 numeric backend. This case measures an association with length of stay.
+
+The Report tab and its downloads also include the source-matched statistical
+appendix. If a saved readiness report lists only “Calculated” and the run
+retains the separate statistics, Studio can restore the appendix on read.
+Opening or exporting the report does not recalculate the fit.
 
 The Planner constrains the explicit wording “Use time_in_hospital as the outcome
 and num_lab_procedures as the predictor. Use cluster-robust standard errors with

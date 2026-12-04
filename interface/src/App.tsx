@@ -38,7 +38,7 @@ function WorkspaceShell({studio}:{studio:boolean}) {
  <SavedRecordsWorkspace/>
  <AdvancedWorkspace/>
  <div className={`workspace ${studio&&studioData?"studio-data-page":""} ${intentOpen || textPlannerOpen ? "intent-open" : ""} ${textPlannerOpen ? "text-planner-open" : ""} ${rightPanelOpen ? "right-panel-open" : ""} ${outcomeOpen ? "outcome-page" : ""} ${inspectorClosed ? "inspector-closed" : ""}`}>
-  <PlannerWorkspace/>
+  <PlannerWorkspace studio={studio}/>
   <GraphWorkspace studio={studio}/>
   <ResultsWorkspacePanel studio={studio}/>
   {studio&&textPlannerOpen&&!rightPanelOpen?<StudioDataPane full={studioData}/>:<GraphInspector/>}

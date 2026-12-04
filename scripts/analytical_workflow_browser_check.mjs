@@ -1,6 +1,6 @@
 // Isolated real API/worker journey. Ollama discovery is a local HTTP fixture.
 import {createServer} from 'node:http';
-import {spawn} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,mkdir,rm,utimes,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,dirname,extname} from 'node:path';
@@ -51,6 +51,122 @@ try{
  page=await browser.newPage({viewport:{width:1600,height:1000}});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  page.setDefaultTimeout(15000);
+ if(process.argv.includes('--protected-release')){
+  const fixtureSource=(a,b)=>'band\n'+('Small cohort\n'.repeat(a))+('Second cohort\n'.repeat(b));
+  await writeFile(resolve(root,'data/input/withheld.csv'),fixtureSource(10,12));
+  await writeFile(resolve(root,'data/input/released.csv'),fixtureSource(11,12));
+  const digests=JSON.parse(execFileSync(resolve(repo,'.venv/bin/python'),['-c',
+   'import json,sys; from pathlib import Path; from geoagent_harness.task_actions.protected_releases import record_csv_release; print(json.dumps([record_csv_release(Path(sys.argv[1]), name, ["band"])["source_sha256"] for name in ("withheld.csv", "released.csv")]))',root],
+  {encoding:'utf8',env:{PATH:process.env.PATH,PYTHONPATH:resolve(repo,'src')}}));
+  await page.goto(origin+'/?ui=studio');
+  await page.getByRole('button',{name:'Data',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Protected group counts',exact:true});
+  async function openRelease(digest){
+   await panel.getByLabel('Source SHA-256').fill(digest);
+   await panel.getByRole('button',{name:'Open saved release'}).click();
+  }
+  async function download(name){
+   const [file]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name,exact:true}).click()]);
+   return readFile(await file.path(),'utf8');
+  }
+  await openRelease(digests[0]);
+  await panel.getByText('Withheld under the small-cell rule.').waitFor();
+  assert.equal(await panel.getByRole('table').count(),0);
+  assert.equal(await panel.getByText('Protected chart').count(),0);
+  const withheld=JSON.parse(await download('Download protected counts'));
+  assert.deepEqual(withheld.groups,[]);
+  assert.equal(withheld.denominator,null);
+  const withheldReport=await download('Download protected report');
+  assert.match(withheldReport,/Withheld under the small-cell rule/);
+  assert.doesNotMatch(withheldReport,/Small cohort|Second cohort|Total rows|%/);
+  await openRelease(digests[1]);
+  const table=panel.getByRole('table');
+  await table.getByRole('row').filter({hasText:'Small cohort'}).getByRole('cell',{name:'47.83%'}).waitFor();
+  await table.getByRole('row').filter({hasText:'Second cohort'}).getByRole('cell',{name:'52.17%'}).waitFor();
+  await panel.getByText('Protected chart',{exact:true}).click();
+  await panel.getByRole('button',{name:'Small cohort: 47.83%'}).click();
+  await panel.getByRole('group',{name:'Chart value details'}).getByText('23',{exact:true}).waitFor();
+  const releasedReport=await download('Download protected report');
+  assert.match(releasedReport,/Total rows: 23/);
+  assert.match(releasedReport,/\| Small cohort \| 11 \| 47.83% \|/);
+  assert.match(releasedReport,/\| Second cohort \| 12 \| 52.17% \|/);
+  assert.deepEqual(errors,[]);
+  assert.equal(calls.filter(call=>/\/(execute|authorize)$/.test(call.url)||call.body?.action==='start').length,0);
+  console.log(JSON.stringify({status:'PASS',synthetic:true,withheld:['table','chart','json','markdown'],released:['table','chart','markdown']}));
+ }else if(process.argv.includes('--studio-report')){
+  await page.goto(origin+'/?ui=studio');
+  await page.getByRole('button',{name:'Ask',exact:true}).click();
+  await page.getByRole('textbox',{name:'Message Planner'}).fill(
+    'Explore data/input/test/encounters.csv. Assess the complete file and summarize duration and distinct patients by age. No writes. fixture group report');
+  await page.locator('.planner-composer button[type=submit]').click();
+  await page.getByRole('log',{name:'Planning conversation'}).getByText(/20,000 encounters/).waitFor();
+  await page.getByRole('button',{name:'Results',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Analytical outcome',exact:true});
+  await panel.getByRole('tab',{name:'Report',exact:true}).click();
+  await panel.getByRole('heading',{name:'Recorded calculation'}).waitFor();
+  await panel.getByRole('row').filter({hasText:'Group rows by'}).getByText('age',{exact:true}).waitFor();
+  await panel.getByRole('row').filter({hasText:'Summarize valid numerical values'}).getByText('time_in_hospital',{exact:true}).waitFor();
+  await panel.getByRole('row').filter({hasText:'Count distinct nonmissing values'}).getByText('patient_nbr',{exact:true}).waitFor();
+  await panel.getByText('20,000 matching / 20,000 source records',{exact:true}).waitFor();
+  await panel.getByRole('tab',{name:'Groups',exact:true}).click();
+  await panel.getByRole('heading',{name:'Groups · age',exact:true}).waitFor();
+  for(const age of ['[40-50)','[50-60)']){
+   const row=panel.getByRole('row').filter({hasText:age});
+   await row.getByText('10000',{exact:true}).waitFor();
+   await row.getByText('50.00%',{exact:true}).waitFor();
+  }
+  await panel.getByRole('tab',{name:'Report',exact:true}).click();
+  const downloadButton=panel.getByRole('button',{name:'Download readiness report'});
+  const [markdown]=await Promise.all([page.waitForEvent('download'),downloadButton.click()]);
+  const report=await readFile(await markdown.path(),'utf8');
+  assert.match(report,/## Recorded calculation/);
+  assert.match(report,/\| Group rows by \| age \|/);
+  assert.match(report,/\| patient_nbr \| 10000 \|/);
+  assert.match(report,/\| \[40-50\) \| 10000 \|/);
+  assert.match(report,/\| \[50-60\) \| 10000 \|/);
+  assert.match(report,/## Interpretation and limitations/);
+  const chatId=await page.evaluate(()=>localStorage.getItem('actioncharter:planner-conversation:v1'));
+  const cliReport=await cli(['result',chatId,'--view','report','--json']);
+  assert.equal(cliReport.report_markdown,report);
+
+  await panel.getByLabel('Readiness report format').selectOption('pdf');
+  const [pdf]=await Promise.all([page.waitForEvent('download'),downloadButton.click()]);
+  assert.equal((await readFile(await pdf.path())).subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(errors,[]);
+  assert.equal(calls.filter(call=>/\/(execute|authorize)$/.test(call.url)||call.body?.action==='start').length,0);
+  const stripAppendix = run => {
+   for(const step of run?.steps??[]){
+    const readiness=step.outcome?.readiness_assessment;
+    if(!readiness?.report_markdown.includes('## Statistical method details'))continue;
+    readiness.report_markdown=readiness.report_markdown.split('\n## Statistical method details\n')[0];
+    readiness.omissions={...readiness.omissions,statistical_report:1};
+   }
+  };
+  await page.route('**/api/v1/workflow/runs',async route=>{
+   const response=await route.fetch();
+   if(!response.ok())return route.fulfill({response});
+   const payload=await response.json();
+   stripAppendix(payload.record??payload);
+   return route.fulfill({response,json:payload});
+  });
+  await page.getByRole('button',{name:'Ask',exact:true}).click();
+  await page.getByRole('button',{name:'New chat',exact:true}).click();
+  await page.getByRole('textbox',{name:'Message Planner'}).fill(
+    'Inspect statistical_fixture.csv. Compute descriptive statistics, a covariance matrix and Pearson correlation for x and y. Fit linear regression of y on x with intercept. No writes.');
+  await page.locator('.planner-composer button[type=submit]').click();
+  await page.waitForFunction(()=>document.querySelector('.topbar .execute-button')?.disabled===false);
+  await page.locator('.topbar .execute-button').click();
+  await page.getByRole('button',{name:'Results',exact:true}).click();
+  const workflowReport=page.getByRole('region',{name:'Data readiness report',exact:true});
+  await page.getByRole('tab',{name:'Report',exact:true}).click();
+  await workflowReport.getByRole('heading',{name:'Coefficients and conditional inference',exact:true}).waitFor();
+  await workflowReport.getByRole('cell',{name:/0\.01729237/}).first().waitFor();
+  const [statMarkdown]=await Promise.all([page.waitForEvent('download'),
+   workflowReport.getByRole('button',{name:'Download readiness report'}).click()]);
+  assert.match(await readFile(await statMarkdown.path(),'utf8'),/0\.01729237/);
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({status:'PASS',model_fixture_only:true,source_rows:20000,markdown:true,pdf:true,statistical_appendix_restored:true}));
+ }else{
  await page.goto(origin);console.log('audit: app loaded');
  assert.ok((await page.locator('.topbar .execute-button').getAttribute('title')).includes('No saved executable proposal'));
  await page.getByRole('button',{name:'Settings',exact:true}).click();
@@ -892,6 +1008,7 @@ try{
   if(stateRoot!==root)assert.deepEqual(JSON.parse(await readFile(resolve(stateRoot,'.actioncharter-owner.json'),'utf8')),{version:2,project_id:stableProjectId});
  }
  console.log(JSON.stringify({status:'passed',relocatedState:stateRoot!==root,stableIdentity:Boolean(stableProjectId),pageErrors:errors,modelDiscovery:providerCalls.length,authorizationCalls:calls.filter(c=>c.url.includes('/authorize')).length,isolatedRoot:true}));
+ }
 }catch(error){console.error(error);console.error(JSON.stringify({lastCalls:calls.filter(c=>!c.url.includes('/write-policy')).slice(-10),errors,failedResponses:failedResponses.slice(-8)}));if(page){try{console.error((await page.locator('body').innerText()).slice(-7000));await page.screenshot({path:'/tmp/actioncharter-analytical-failure.png'});}catch{}}
  if(apiPort){try{const response=await fetch(`http://127.0.0.1:${apiPort}/api/v1/workflow/runs`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const inventory=await response.json();console.error(JSON.stringify({fixtureRuns:(inventory.runs??inventory.records??[]).slice(0,4).map(r=>({run_id:r.run_id,status:r.status,finding:r.finding,failed_step_id:r.failed_step_id}))}));}catch{}}
  throw error;}finally{frontend.closeAllConnections();models.closeAllConnections();await browser?.close();child?.kill('SIGTERM');await new Promise(done=>frontend.close(done));await new Promise(done=>models.close(done));await rm(root,{recursive:true,force:true});}

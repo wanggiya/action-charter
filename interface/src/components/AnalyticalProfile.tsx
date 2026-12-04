@@ -25,7 +25,13 @@ export type TableAnalysis = z.infer<typeof analysisSchema>;
 export function parseAnalysis(value: unknown): TableAnalysis | null { const parsed=analysisSchema.safeParse(value);return parsed.success?parsed.data:null; }
 
 export function AnalyticalChart({analysis}:{analysis:TableAnalysis}) {
-  if(!analysis.groups.length)return <p>No group summary requested. Ask Planner to profile the file with “Group by” columns, or inspect exact category distributions in Overview.</p>;
+  if(!analysis.groups.length){
+    const preview=analysis.profiles.map(profile=>({column:profile.name, missing_rows:profile.missing_count}));
+    if(!preview.length)return <p>No recorded column profiles are available to chart.</p>;
+    return <><p>Missing rows per profiled column across {analysis.matched_row_count.toLocaleString()} matching rows.</p>
+      <DataChart data={{columns:['column','missing_rows'],preview,row_count:preview.length}} completeGroups/>
+    </>;
+  }
   if(analysis.groups.length>100)return <p>The full profile has {analysis.groups.length} groups. Use a narrower grouping/filter before charting; the complete group table remains in Overview.</p>;
   const preview=analysis.groups.map(g=>({group:analysis.group_by.map(n=>String(g[n])).join(' · '),encounters:g.row_count}));
   return <><p>Recorded counts from all {analysis.matched_row_count.toLocaleString()} matching encounters. Group labels: {analysis.group_by.join(' / ')}. This chart uses every recorded group, not the first source rows.</p>

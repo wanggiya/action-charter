@@ -5,6 +5,7 @@ The datasets and generated outputs are **not** in git (see `.gitignore`).
 
 | Script | Data | What it proves | Needs |
 |---|---|---|---|
+| [diabetes_phase2_acceptance.py](diabetes_phase2_acceptance.py) | Full diabetes CSV + codebook | Read-only saved inspection, report and model-driven descriptive follow-up checked against the full source in fresh temporary workspaces | Installed Ollama model at `127.0.0.1:11434`; Docker analytical worker or explicit `--runtime local` |
 | [diabetes_full_pipeline_live_api.py](diabetes_full_pipeline_live_api.py) | `diabetic_data.csv` (101,766 rows) + `IDS_mapping.csv` | Full governed pipeline through the running app: readiness, statistics (correlation, OLS), codebook decoding, grouping, create-only PostgreSQL import, round trip, analytical + technical reports, all independently verified | Running app (`scripts/start_actioncharter.sh`), reusable PostGIS container, `.secrets/postgis_password` |
 
 Related, older acceptance scripts (disposable database, no running app needed):
