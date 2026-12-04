@@ -768,3 +768,32 @@
   border-radius: 6px;
   padding: 6px 9px;
 }
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) :is(
+  h3, h4, label, small, summary, dt, dd, th, td
+) {
+  color: var(--foreground);
+}
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) thead th {
+  background: var(--surface-raised);
+}
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer .analytical-field-list,.dataset-field-browser) button {
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer .analytical-field-list,.dataset-field-browser) button[aria-pressed="true"] {
+  color: var(--foreground);
+  background: var(--studio-tint);
+  border-color: var(--studio-edge-data);
+  box-shadow: inset 3px 0 var(--studio-edge-data);
+  font-weight: 700;
+}
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
