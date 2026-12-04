@@ -192,7 +192,7 @@ export function ResultsWorkspace({record,notice,initialStep,initialView='Overvie
   const stopped = record && !['completed','queued','running','cancelling'].includes(record.status);
   const step=record?.steps.some(s=>s.step_id===chosenStep)?chosenStep:record?.steps[record.steps.length-1]?.step_id??'';
   return <aside className="record-workspace workspace-right-panel workflow-outcome-panel results-workspace" aria-labelledby="outcome-title">
-    <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Flow graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
+    <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Back to graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
     {record?.durable&&<RunTimeline run={record.durable}/>}
     {stopped&&<div className="results-run-failure" role="alert">
       <strong>Run {record.status.replaceAll('_',' ')}</strong>

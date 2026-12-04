@@ -97,7 +97,15 @@ the **Claude/Codex comparison (X1/X2, 40-task spatial comparison) is postponed u
 agent modes (Phase 4) are ready** — [decision note](../decisions/2026-12-03-postpone-external-agent-comparison.md).
 It is no longer Phase 2 or Phase 3-entry work.
 
-### Where Phase 2 stands (checked 2026-12-03)
+### Closeout update — 2026-12-04
+
+[Phase 2 closeout](../PHASE_2_CLOSEOUT.md) records the clean-source confirmation,
+five of five Docker runs, accepted timeout shortfall and owner Studio checks.
+R1–R3 are complete. R4 takes effect when the owner merges the closeout.
+Start [Phase 3](PHASE_3_PLAN.md) from the merged main revision with a clean
+working tree. The Phase 2 results post remains optional.
+
+### Where Phase 2 stood (checked 2026-12-03, history)
 
 - Code: PR #104 merged at `6845172`. **About 100 files of later work are uncommitted
   directly on `main`** (82 modified, ~17 new: run timeline, progress streams, DXF

@@ -1,5 +1,24 @@
 # Phase 1 baseline evidence
 
+## Phase 2 merged-source confirmation (2026-12-04 UTC)
+
+[Real-model report](2026-12-04-p2-confirmation-qwen3.5-9b.json) for run
+`427d315e0f274063b37793eb6fedf636` records clean merged source `6fb531f`,
+local `qwen3.5:9b`, and the same frozen task hashes and settings as the
+December 3 run. All 17 earlier passes held. The run also recorded two failed
+checks, four whole-task timeouts, one private-data skip and three declared
+gaps. The median was **53.6 s over 23 attempted cases**, including timeouts.
+All five expected refusals gave a reason and both deterministic group-S
+checks passed.
+
+The same four cases timed out. `e-pipeline-001` and `h-group-001` were
+still in Planner correction after first calls of 114.1 s and 90.8 s.
+`e-postgis-001` and `e-postgres-001` were still in first generation.
+Twelve outputs passed deterministic verification. All 14 requested Critic
+reviews reached the 15-second advisory limit. The owner accepted the
+documented whole-task timeout shortfall (four against a limit of two).
+See the [Phase 2 closeout](../../docs/PHASE_2_CLOSEOUT.md).
+
 ## December 3 frozen v1 development run
 
 [Real-model report](2026-12-03-p2-v1-qwen3.5-9b.json) for run

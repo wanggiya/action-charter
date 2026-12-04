@@ -24,6 +24,7 @@ Read in this order:
 | 12 | [Phase 2 plan](PHASE_2_PLAN.md) | Data Card foundation, source freshness/reuse, focused planning, per-role routing and measured hero journey; Phase 1 engineering closeout is recorded |
 | 13 | [Workflow runtime abilities](WORKFLOW_RUNTIME.md) | Graph = authorization, verified resume, streaming for display only, content-free run timeline; what exists and when the rest comes |
 | 14 | [Platform direction](PLATFORM_DIRECTION.md) | Positioning vs Codex/Claude and others; Personal single-agent vs Platform multi-agent; worker types (typed / sandbox code / external agent); Claude/OpenAI before Phase 3; Vultr test environment; Kubernetes design |
+| 15 | [Phase 3 plan](PHASE_3_PLAN.md) | Run workspaces, sandbox runtime, model-written code with verified promotion, verified resume, document corpus; tasks P3-0…P3-11, milestones and exit criteria |
 
 **Current priority (2026-12-03):** close Phase 2 — [closeout plan](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first). The Claude/Codex comparison is postponed until agent modes (Phase 4) are ready ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)).
 

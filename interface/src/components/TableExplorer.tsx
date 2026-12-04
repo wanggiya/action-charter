@@ -44,7 +44,7 @@ export function ColumnExplorer({analysis,columns,reader}:{analysis:TableAnalysis
   const exact=()=>void reader.read({...analysis?.request,offset:0,limit:20,profile_columns:[selected],
     quality_columns:[selected],duplicate_rows:rows,duplicate_key:key?[key]:[],group_by:[],distinct_columns:[],numeric_columns:[],count_columns:[],
     missing_values:{...(analysis?.request.missing_values as Options??{}),[selected]:missing?missing.split(',').map(v=>v.trim()).filter(Boolean):[]}});
-  return <section className="table-explorer" aria-label="Column quality explorer">
+  return <section className="table-explorer column-quality-explorer" aria-label="Column quality explorer">
     <p>Inspect field quality across all matching rows. Distinct values and values occurring once are different measures.</p>
     <label>Search fields<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a column"/></label>
     <div className="analytical-field-list" role="group" aria-label="Available fields">{matches.map(name=><button key={name} aria-pressed={selected===name} onClick={()=>{setSelected(name);const tokens=analysis?.request.missing_values as Record<string,string[]>|undefined;setMissing(tokens?.[name]?.join(', ')??'');}}>{name}</button>)}{!matches.length&&<p>No matching fields.</p>}</div>
