@@ -135,7 +135,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 | P2-D2 source-bound reuse | Implemented, auto-verified (#101) | **Owner:** worksheet reuse check ([milestones 2.2](PHASE_2_TO_5_MILESTONES.md#manual-worksheet-selection-check-for-22)) |
 | P2-D3 / P2-K focused context + skills | Engineering verified (#102); per-skill qualification open | Count via the confirmation run; per-skill qualification → deferred (below) |
 | P2-O timeline + progress | Implemented; fixture/browser verified; live stage seen with a real model | **Owner:** see live progress during the diabetes check |
-| P2-H diabetes journey | 5 of 5 local mode | **Owner:** Studio report review (checklist in [flow](../DIABETES_REAL_TEST_FLOW.md)) |
+| P2-H diabetes journey | 5 of 5 local mode | **Owner:** Studio report review (checklist in [flow](../DIABETES_REAL_TEST_FLOW.md)). Owner requires Docker-mode verification for the four-of-five gate. |
 | P2-S small-count hiding | Registered-CSV release + Studio verified on synthetic data | Record remaining paths (copies, downloaded reports, direct consumers) as limits |
 | P2-E2 CAD | DXF inspection/conversion verified (Gipuzkoa, Malá Strana); Gipuzkoa PostGIS load validated; Malá Strana fails on mixed geometry types | **Owner:** one real drawing in Studio, reopen after reload. Rest deferred |
 | P2-M3 per-role models | Not started | Owner decision: defer (recommended) |
@@ -157,7 +157,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 **Phase 2 ends when** steps 1–6 are done: confirmation run meets the targets (or the
 owner accepts a documented shortfall), the four owner checks pass, and the closeout is merged.
 
-Proposed deferrals (owner confirms in step 5):
+Owner-confirmed deferrals:
 
 | Item | Move to | Reason |
 |---|---|---|
