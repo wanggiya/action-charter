@@ -126,7 +126,7 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
       if(next===null)return;
       event.preventDefault();setView(analyticalViews[next]);
       event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
-    }}>{analyticalViews.map(tab=><button type="button" key={tab} role="tab" tabIndex={view===tab?0:-1} aria-selected={view===tab} aria-controls={`result-view-${tab}`} id={`result-tab-${tab}`} onClick={()=>setView(tab)}>{tab==='Explore'?'Groups':tab}</button>)}</nav>
+    }}>{analyticalViews.map(tab=><button type="button" key={tab} role="tab" tabIndex={view===tab?0:-1} aria-selected={view===tab} aria-controls={`result-view-${tab}`} id={`result-tab-${tab}`} data-result-view={tab} onClick={()=>setView(tab)}>{tab==='Explore'?'Groups':tab}</button>)}</nav>
     <div ref={bodyRef} className={`results-body ${studioExposure&&view==="Map"?"studio-map-panel":""}`} role="tabpanel" tabIndex={0} id={`result-view-${view}`} aria-labelledby={`result-tab-${view}`}>
       <article className="outcome-step result-active-operation">
         <header className="result-operation-heading"><div><h3>{view==='Explore'?`Groups${analytical?.group_by.length?' · '+analytical.group_by.join(' × '):''}`:view}</h3><span>{skillLabel(step.skill_id)} · {stepId} · {step.status.replaceAll('_',' ')}</span></div>{completed&&<span className="result-source-badge">{preliminary?(verificationStopped?'Verification incomplete':'Verification pending'):spatialView?'Spatial hash verified at read':verified||explored||interactiveAnalysis?'CSV hash verified at read':'Recorded snapshot'}</span>}</header>

@@ -785,12 +785,26 @@
   border: 1px solid var(--line-strong);
 }
 
-.app-shell[data-studio-theme] :is(.column-quality-explorer .analytical-field-list,.dataset-field-browser) button[aria-pressed="true"] {
+.app-shell[data-studio-theme] .results-tabs button[data-result-view="Columns"] {
   color: var(--foreground);
-  background: var(--studio-tint);
-  border-color: var(--studio-edge-data);
-  box-shadow: inset 3px 0 var(--studio-edge-data);
+}
+
+.app-shell[data-studio-theme] .results-tabs button[data-result-view="Columns"][aria-selected="true"],
+.app-shell[data-studio-theme] :is(.column-quality-explorer .analytical-field-list,.dataset-field-browser) button[aria-pressed="true"] {
+  color: var(--surface);
+  background: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: none;
   font-weight: 700;
+}
+
+.app-shell[data-studio-theme] .dataset-field-browser button[aria-pressed="true"] :is(strong,small) {
+  color: inherit;
+}
+
+.app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) .result-summary-facts > div {
+  background: var(--surface-raised);
+  border-color: var(--line-strong);
 }
 
 .app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) input::placeholder {
