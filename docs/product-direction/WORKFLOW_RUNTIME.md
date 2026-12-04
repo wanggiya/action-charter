@@ -93,3 +93,11 @@ and retains its receipt, manifest, snapshots and outcomes. Cleanup refuses
 a replaced path and is safe to repeat. Automatic invocation and worker-stop
 confirmation remain integration work. A runtime retry must never reuse a
 rejected step directory.
+
+Before mounting, the worker adapter can prepare a step with only the
+normalized inputs declared for it. The store verifies that each snapshot
+belongs to the run, still has the recorded SHA-256 and read-only mode, and is
+still permitted by protected-source policy. It then creates a fresh private
+scratch directory. Existing and previously rejected step IDs cannot be
+reallocated. The returned paths are host-side mount candidates. The runtime
+adapter still owns the actual mounts, limits, and stop confirmation.

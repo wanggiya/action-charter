@@ -1,5 +1,6 @@
 """Trusted storage for run workspaces. This module does not launch workers."""
 from contextlib import ExitStack, contextmanager, nullcontext
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import fcntl
 from hashlib import sha256
@@ -44,6 +45,19 @@ def _exclusive(directory):
 def _require_unprotected(project, path):
     if path.lower().endswith('.csv') and protected_source_digest(project, path) is not None:
         raise RunWorkspaceError('Protected CSV cannot be staged into a run workspace')
+
+
+@contextmanager
+def _unprotected_publication(project, paths):
+    csv_keys = [path_key(path) for path in paths if path.lower().endswith('.csv')]
+    # Serialize publication with protected-source registration.
+    policy = transaction(project, write=True) if csv_keys else nullcontext()
+    with policy as unit:
+        if unit is not None:
+            protected = unit.records(COLLECTION)
+            if any(protected.get(key) is not None for key in csv_keys):
+                raise RunWorkspaceError('Protected CSV cannot be published to a run or worker')
+        yield
 
 
 def _snapshot(project, path, directory, remaining_bytes, deadline):
@@ -92,6 +106,45 @@ def _check_rejected_binding(receipt, run_id, step_id, target):
         raise RunWorkspaceError('Rejected scratch identity changed')
 
 
+@dataclass(frozen=True)
+class StagedInput:
+    snapshot: InputSnapshot
+    path: Path
+
+
+@dataclass(frozen=True)
+class PreparedRunStep:
+    """Host-side mount candidates for one trusted, validated step."""
+    scratch: Path
+    inputs: tuple[StagedInput, ...]
+
+
+def _verify_staged_input(directory_fd, snapshot, deadline):
+    fd = os.open(snapshot.filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o444 or info.st_size != snapshot.size_bytes):
+            raise RunWorkspaceError('Staged input identity or permissions changed')
+        before = identity(info)
+        digest = sha256()
+        remaining = snapshot.size_bytes
+        while remaining:
+            if monotonic() > deadline:
+                raise RunWorkspaceError('Staged input verification deadline exceeded')
+            chunk = os.read(fd, min(65536, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            digest.update(chunk)
+        if (remaining or os.read(fd, 1) or digest.hexdigest() != snapshot.sha256
+                or identity(os.fstat(fd)) != before
+                or identity(os.stat(snapshot.filename, dir_fd=directory_fd, follow_symlinks=False)) != before):
+            raise RunWorkspaceError('Staged input bytes changed')
+    finally:
+        os.close(fd)
+
+
 class RunWorkspaceStore:
     """Allocate and publish one complete workspace under a per-project quota."""
 
@@ -121,19 +174,59 @@ class RunWorkspaceStore:
     def _step_storage(self, run_id: str, step_id: str):
         if not isinstance(step_id, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}', step_id):
             raise RunWorkspaceError('Invalid step ID')
-        self.load(run_id)
+        manifest = self.load(run_id)
         workspace = self.directory / run_id
         with _exclusive(workspace):
             fd = os.open(workspace / 'process', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 yield fd, FileJsonRecords(workspace / 'retention', max_bytes=RETENTION_RECORD_LIMIT,
-                                          immutable=True)
+                                          immutable=True), manifest
             finally:
                 os.close(fd)
 
+    def prepare_step(self, run_id: str, step_id: str, input_paths: list[str]) -> PreparedRunStep:
+        """Use only the exact inputs declared by the trusted step adapter."""
+        if not isinstance(input_paths, list) or len(input_paths) > MAX_INPUTS:
+            raise RunWorkspaceError('Use a bounded list of step inputs')
+        requested = [relative_path(path, 'input') for path in input_paths]
+        if len(requested) != len(set(requested)):
+            raise RunWorkspaceError('Duplicate step inputs')
+        with self._step_storage(run_id, step_id) as (process, records, manifest):
+            try:
+                records.read(f'{step_id}.json')
+            except FileNotFoundError:
+                pass
+            else:
+                raise RunWorkspaceError('Rejected step scratch cannot be reused')
+
+            available = {event.snapshot.source_path: event.snapshot for event in manifest.events
+                         if event.snapshot is not None}
+            if any(path not in available for path in requested):
+                raise RunWorkspaceError('Step input was not staged for this run')
+            workspace = self.directory / run_id
+            directory = workspace / 'inputs'
+            deadline = monotonic() + 120
+            inputs = []
+            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                for path in requested:
+                    _require_unprotected(self.project, path)
+                    snapshot = available[path]
+                    _verify_staged_input(fd, snapshot, deadline)
+                    inputs.append(StagedInput(snapshot, directory / snapshot.filename))
+            finally:
+                os.close(fd)
+            with _unprotected_publication(self.project, requested):
+                try:
+                    os.mkdir(step_id, mode=0o700, dir_fd=process)
+                except FileExistsError as error:
+                    raise RunWorkspaceError('Step scratch already exists') from error
+                os.fsync(process)
+            return PreparedRunStep(workspace / 'process' / step_id, tuple(inputs))
+
     def record_rejected_scratch(self, run_id: str, step_id: str) -> RejectedScratch:
         """Record retention only after the trusted runtime confirms the worker stopped."""
-        with self._step_storage(run_id, step_id) as (process, records):
+        with self._step_storage(run_id, step_id) as (process, records, _):
             target = os.stat(step_id, dir_fd=process, follow_symlinks=False)
             if not stat.S_ISDIR(target.st_mode):
                 raise RunWorkspaceError('Rejected scratch must be a private step directory')
@@ -152,7 +245,7 @@ class RunWorkspaceStore:
 
     def purge_expired_scratch(self, run_id: str, step_id: str) -> bool:
         """Remove one expired rejected step, preserving every other run area."""
-        with self._step_storage(run_id, step_id) as (process, records):
+        with self._step_storage(run_id, step_id) as (process, records, _):
             try:
                 receipt = RejectedScratch.model_validate(records.read(f'{step_id}.json'))
             except FileNotFoundError:
@@ -214,14 +307,7 @@ class RunWorkspaceStore:
                         os.fsync(fd)
                     finally:
                         os.close(fd)
-                csv_keys = [path_key(path) for path in paths if path.lower().endswith('.csv')]
-                # Serialize publication with protected-source registration.
-                policy = transaction(self.project, write=True) if csv_keys else nullcontext()
-                with policy as unit:
-                    if unit is not None:
-                        protected = unit.records(COLLECTION)
-                        if any(protected.get(key) is not None for key in csv_keys):
-                            raise RunWorkspaceError('Protected CSV cannot be published into a run workspace')
+                with _unprotected_publication(self.project, paths):
                     work.rename(self.directory / run_id)
                     os.fsync(directory_fd)
             return manifest

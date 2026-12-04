@@ -172,3 +172,55 @@ def test_rejected_scratch_cleanup_refuses_replaced_directory(project, monkeypatc
     assert (location / 'active').read_text() == 'keep'
     with pytest.raises(RunWorkspaceError, match='Invalid step ID'):
         store.purge_expired_scratch(manifest.run_id, '../step_1')
+
+
+def test_step_preparation_only_returns_declared_snapshot_and_fresh_scratch(project):
+    root, source = project
+    second = source.with_name('second.csv')
+    second.write_bytes(b'a\n3\n')
+    store = RunWorkspaceStore(root)
+    manifest = store.create(['fixture.csv', 'second.csv'])
+    one = store.prepare_step(manifest.run_id, 'step_1', ['fixture.csv'])
+    two = store.prepare_step(manifest.run_id, 'step_2', ['second.csv'])
+    assert [item.snapshot.source_path for item in one.inputs] == ['data/input/fixture.csv']
+    assert one.inputs[0].path.read_bytes() == source.read_bytes()
+    assert two.inputs[0].path.read_bytes() == second.read_bytes()
+    assert one.scratch != two.scratch and one.scratch.stat().st_mode & 0o777 == 0o700
+    with pytest.raises(RunWorkspaceError, match='already exists'):
+        store.prepare_step(manifest.run_id, 'step_1', ['fixture.csv'])
+    with pytest.raises(RunWorkspaceError, match='not staged'):
+        store.prepare_step(manifest.run_id, 'step_3', ['unstaged.csv'])
+    assert not (two.scratch.parent / 'step_3').exists()
+
+
+def test_step_preparation_refuses_snapshot_tampering_and_newly_protected_inputs(project):
+    root, source = project
+    store = RunWorkspaceStore(root)
+    manifest = store.create(['fixture.csv'])
+    snapshot = manifest.events[1].snapshot
+    staged = store.directory / manifest.run_id / 'inputs' / snapshot.filename
+    staged.chmod(0o644)
+    staged.write_bytes(source.read_bytes().replace(b'1,2', b'3,4'))
+    staged.chmod(0o444)
+    with pytest.raises(RunWorkspaceError, match='bytes changed'):
+        store.prepare_step(manifest.run_id, 'step_1', ['fixture.csv'])
+    with transaction(root, write=True) as unit:
+        unit.records(COLLECTION).put(path_key('fixture.csv'), snapshot.sha256)
+    with pytest.raises(RunWorkspaceError, match='Protected CSV'):
+        store.prepare_step(manifest.run_id, 'step_1', ['fixture.csv'])
+    assert not list((store.directory / manifest.run_id / 'process').iterdir())
+
+
+def test_purged_step_identity_cannot_be_reallocated(project, monkeypatch):
+    from geoagent_harness.workspaces import run_workspace
+
+    root, _ = project
+    store = RunWorkspaceStore(root)
+    manifest = store.create([])
+    prepared = store.prepare_step(manifest.run_id, 'step_1', [])
+    receipt = store.record_rejected_scratch(manifest.run_id, 'step_1')
+    monkeypatch.setattr(run_workspace, '_utcnow', lambda: receipt.purge_after)
+    assert store.purge_expired_scratch(manifest.run_id, 'step_1')
+    assert not prepared.scratch.exists()
+    with pytest.raises(RunWorkspaceError, match='cannot be reused'):
+        store.prepare_step(manifest.run_id, 'step_1', [])
