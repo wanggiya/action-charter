@@ -1165,6 +1165,8 @@
 /* Advisory review remains a secondary evidence branch, outside execution. */
 .critic-advisory-edge path { stroke-dasharray:4 7; opacity:.65; }
 .critic-advisory-edge text { font-size:10px; }
+.connections .critic-advisory-edge text { text-anchor:start; }
+.flow-node.orientation-horizontal .typed-port.critic-review-port.in { left:89px; right:auto; top:-6px; bottom:auto; }
 .critic-outcome .critic-review-state { font-weight:650; margin:8px 0; }
 .critic-outcome .critic-run-identity,.critic-outcome small { display:block; font-size:11px; line-height:1.5; overflow-wrap:anywhere; margin:8px 0; }
 .critic-outcome .critic-summary { margin:12px 0; line-height:1.55; }

@@ -42,8 +42,9 @@
 .app-shell[data-studio-theme] .category-evidence { --node-accent:var(--muted); }
 .app-shell[data-studio-theme] .flow-node.status-failed { --node-accent:var(--studio-failed); }
 .app-shell[data-studio-theme] .flow-node {
-  background:var(--surface); color:var(--foreground);
-  border:1px solid var(--line-strong); box-shadow:0 2px 5px #0d141c22;
+  background:var(--surface-raised); color:var(--foreground);
+  border:1px solid color-mix(in srgb, var(--node-accent) 75%, var(--line-strong));
+  box-shadow:0 2px 5px #0d141c26;
 }
 .app-shell[data-studio-theme] .flow-node.selected { border-color:var(--node-accent); outline:2px solid var(--node-accent); }
 .app-shell[data-studio-theme] .flow-node.operation-needs-authorization { outline:2px solid var(--studio-approval); }
@@ -55,7 +56,12 @@
 .app-shell[data-studio-theme] .status-validated_success .node-state { color:var(--green); }
 .app-shell[data-studio-theme] .status-failed .node-state { color:var(--studio-failed); }
 .app-shell[data-studio-theme] .flow-node .node-accent { left:0; width:3px; box-shadow:none; }
-.app-shell[data-studio-theme] .flow-node .node-icon { color:var(--node-accent); background:var(--studio-tint); }
+.app-shell[data-studio-theme] .flow-node .node-icon {
+  width:27px; height:27px; align-self:start;
+  color:var(--node-accent);
+  background:color-mix(in srgb,var(--node-accent) 13%,var(--surface));
+  border:1px solid color-mix(in srgb,var(--node-accent) 40%,var(--line));
+}
 .app-shell[data-studio-theme] .planner-message.role-user { background:var(--studio-tint); }
 .app-shell[data-studio-theme] .planner-message.role-assistant { background:var(--surface-raised); }
 .app-shell[data-studio-theme] .planner-messages .planner-message small { color:var(--muted); }
@@ -170,6 +176,18 @@
 .app-shell[data-studio-theme] :is(.node-main strong,.flow-node .node-kicker,.flow-node .node-footer) {
   color:var(--foreground); text-shadow:none;
 }
+.app-shell[data-studio-theme] .flow-node .node-main {
+  display:grid; grid-template-columns:27px minmax(0,1fr);
+  align-items:start; padding:5px 8px 3px; column-gap:7px;
+}
+.app-shell[data-studio-theme] .flow-node .node-main > span:last-child { min-width:0; }
+.app-shell[data-studio-theme] .flow-node .node-main strong {
+  font-size:14px; line-height:1.12; overflow:hidden; white-space:normal; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+.app-shell[data-studio-theme] .flow-node .node-main small {
+  margin-top:2px; font-size:12px; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
 .app-shell[data-studio-theme] .flow-node :is(.actor-label,.node-main small) { color:var(--muted); }
 .app-shell[data-studio-theme] .write-policy-control { color:var(--studio-approval); }
 .app-shell[data-studio-theme] :is(.topbar,.studio-rail,.studio-plan-strip,.exposure-map-view) button:focus-visible {
@@ -228,9 +246,17 @@
   font-size:12px; font-weight:700;
 }
 .app-shell[data-studio-theme] .connections .connection.pin-highlighted path { stroke-width:4px; }
-.app-shell[data-studio-theme] .connections .edge-evidence path { stroke-dasharray:3 5; }
+.app-shell[data-studio-theme] .connections .edge-evidence path { stroke-dasharray:none; }
+.app-shell[data-studio-theme] .connections .critic-advisory-edge path { stroke-dasharray:5 5; }
 .app-shell[data-studio-theme] :is(.canvas-tools,.graph-legend,.timeline) { background:var(--surface); border-color:var(--line); color:var(--foreground); }
 .app-shell[data-studio-theme] :is(.canvas-tools span,.stage-meta,.timeline-title small,.node-group>span) { color:var(--muted); }
+.app-shell[data-studio-theme] .canvas-tools .zoom-readout { color:var(--foreground); font-weight:700; }
+.app-shell[data-studio-theme] .inspector .task-context-pane {
+  background:var(--surface-raised); border-color:var(--line-strong);
+}
+.app-shell[data-studio-theme] .inspector .task-context-pane>summary :is(span,strong) {
+  color:var(--foreground) !important;
+}
 .app-shell[data-studio-theme] :is(.execution-inventory-workspace,.saved-workflow-runs) :is(h2,h3,strong,p,button) { color:var(--foreground); }
 .app-shell[data-studio-theme] :is(.execution-inventory-workspace,.saved-workflow-runs) :is(small,summary,code,time,dt,dd) { color:var(--muted); }
 .app-shell[data-studio-theme] .execution-inventory-workspace :is(.template-workspace-head,.execution-attempt,.execution-attempt-summary,.saved-workflow-runs button) {
@@ -258,7 +284,7 @@
 /* Shared proposal buttons. Status colour stays with the action it describes. */
 .app-shell[data-studio-theme] :is(.topbar,.planner-dialogue,.stage-heading,.block-actions,.canvas-tools,.timeline-navigation,.workflow-review-panel,.statistics-export,.execution-inventory-workspace,.exposure-map-view) button:not(.planner-history-switch,.ol-control button) {
   font-family:inherit; font-size:13px; font-weight:600; line-height:1.25;
-  padding:7px 12px; border:1px solid var(--line); border-radius:8px;
+  padding:var(--studio-button-padding,7px 12px); border:1px solid var(--line); border-radius:8px;
   background:var(--studio-button-bg,var(--surface)); color:var(--studio-button-ink,var(--foreground));
   border-color:var(--studio-button-border,var(--line)); box-shadow:none;
 }
@@ -279,7 +305,10 @@
 }
 .app-shell[data-studio-theme] .exposure-map-interactive { min-width:0; width:100%; }
 
-.app-shell[data-studio-theme] :is(.canvas-tools,.timeline-navigation) button { width:30px; height:30px; padding:0; }
+.app-shell[data-studio-theme] :is(.canvas-tools,.timeline-navigation) button {
+  --studio-button-padding: 0;
+  width:30px; height:30px;
+}
 .app-shell[data-studio-theme] .results-tabs [aria-selected="true"] {
   --studio-button-bg:var(--studio-tint); --studio-button-ink:var(--cyan); --studio-button-border:var(--cyan);
 }
@@ -587,3 +616,155 @@
   border-color:var(--studio-failed);
 }
 .app-shell[data-studio-theme] .pin-drag-feedback.compatible { border-color:var(--green); }
+
+.result-run-timeline {
+  margin: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.result-run-timeline summary { cursor: pointer; font-weight: 600; }
+.result-run-timeline dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px 16px;
+}
+.result-run-timeline dd { margin: 4px 0 0; font-weight: 600; }
+.result-run-timeline dt, .result-run-timeline li span { color: var(--muted); }
+.result-run-timeline ol { padding: 0; margin: 0; list-style: none; }
+.result-run-timeline li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell[data-studio-theme] .result-column-list label {
+  color: var(--foreground);
+  accent-color: var(--cyan);
+}
+
+.app-shell[data-studio-theme] .studio-header-settings {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-shell[data-studio-theme] .chat-history-topic > summary {
+  cursor: pointer;
+  color: var(--foreground);
+  padding: 6px 0;
+}
+
+.app-shell[data-studio-theme] .canvas-tools {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.app-shell[data-studio-theme] .canvas-tools > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  --studio-button-ink: var(--foreground);
+  --studio-button-bg: var(--surface-raised);
+  --studio-button-border: var(--line-strong);
+}
+
+.app-shell[data-studio-theme] .canvas-tools > button > svg {
+  display: block;
+  margin: 0;
+}
+
+.app-shell[data-studio-theme] .canvas-tools button:hover {
+  --studio-button-bg: var(--studio-tint);
+  --studio-button-border: var(--cyan);
+}
+
+.app-shell[data-studio-theme] .canvas-tools button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.app-shell[data-studio-theme] .canvas-tools .zoom-readout {
+  min-width: 4ch;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell[data-studio-theme] .connection path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-shell[data-studio-theme] .connection text {
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.app-shell[data-studio-theme] :is(.result-notice,.execution-block-reason,.load-notice) {
+  color: var(--foreground);
+}
+
+.app-shell[data-studio-theme] :is(.operation-result,.workflow-review-panel,.chat-workflow-history) [role="alert"] {
+  color: var(--foreground);
+  background: var(--surface-raised);
+  border-inline-start: 3px solid var(--studio-failed);
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+}
+
+.app-shell[data-studio-theme] :is(.chat-history-panel,.history-view-banner) {
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.app-shell[data-studio-theme] .chat-history-panel {
+  margin-top: 8px;
+  padding: 10px;
+}
+
+.app-shell[data-studio-theme] .chat-history-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-shell[data-studio-theme] .chat-history-items :is(summary, strong, small, p),
+.app-shell[data-studio-theme] .history-view-banner :is(strong, span, small) {
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.app-shell[data-studio-theme] .chat-history-group {
+  padding: 5px 8px;
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+.app-shell[data-studio-theme] .chat-history-group summary {
+  cursor: pointer;
+}
+
+.app-shell[data-studio-theme] .chat-history-items article {
+  background: var(--surface-raised);
+}
+
+.app-shell[data-studio-theme] .chat-history-items article[aria-current="true"] {
+  border-color: var(--cyan);
+}
+
+.app-shell[data-studio-theme] .history-view-banner button {
+  color: var(--foreground);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 6px 9px;
+}

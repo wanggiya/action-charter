@@ -4,7 +4,7 @@ Updated 2026-11-24. The November 29 publication target is provisional. Schedule
 recording after reviewing the exported analyst report. The broader 40-task
 benchmark and Vultr work follow a separate schedule.
 
-> **2026-11-29:** first post published by the owner. The checklist below is historical; next steps are in [PHASE_2_PLAN.md — Status and next steps](PHASE_2_PLAN.md#status-and-next-steps-2026-11-29--read-first).
+> **2026-11-29:** first post published by the owner. The checklist below is historical; next steps are in [PHASE_2_PLAN.md — Status and next steps](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first).
 
 ## Final pre-post checklist (2026-11-25)
 

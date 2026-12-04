@@ -2,6 +2,25 @@
 
 from pathlib import Path
 
+
+def test_explicit_dxf_conversion_requires_source_epsg_and_geopackage():
+    import pytest
+    from pydantic import ValidationError
+    from geoagent_harness.contracts.recipes import ConvertVectorRecipeArguments
+    from geoagent_harness.task_actions.inspection_planning import explicit_vector_conversion
+
+    with pytest.raises(ValidationError, match="explicit source EPSG"):
+        ConvertVectorRecipeArguments(path="data/input/tile.dxf", target_path="data/output/tile.gpkg")
+    with pytest.raises(ValidationError, match="GeoPackage output"):
+        ConvertVectorRecipeArguments(path="data/input/tile.dxf", target_path="data/output/tile.geojson", source_epsg=25830)
+    plan = explicit_vector_conversion(
+        "Convert tile.dxf to data/output/tile.gpkg using source CRS EPSG:25830 with deterministic validation.",
+        {"convert_vector"},
+    )
+    step, = plan.steps
+    assert step.requires_approval and step.validation_required
+    assert ConvertVectorRecipeArguments.model_validate(step.arguments).source_epsg == 25830
+
 import pytest
 
 import geopandas as gpd

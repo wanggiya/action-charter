@@ -16,6 +16,10 @@ def _vector_conversion_section(identity, outcome, validation):
         ('Null geometries', 'null_geometry_count_preserved'),
         ('Invalid geometries', 'invalid_geometry_count_preserved'),
     )
+    metrics += tuple((label, key) for label, key in (
+        ('Coordinate values, including Z', 'coordinates_preserved'),
+        ('Attribute values, including CAD layer names', 'attribute_values_preserved'),
+    ) if key in checks)
     return [
         '## ' + _cell(identity + ' · Vector layer conversion'),
         _table(['Recorded scope', 'Selected source', 'Output'], [
@@ -61,6 +65,36 @@ def handoff(record):
             technical += ['Codebook coverage: '+_cell(json.dumps(outcome['codebook_coverage'],sort_keys=True))]
         validation=step.get('validation_outcome') or {}
         technical += ['Validation: '+_cell(json.dumps(validation,sort_keys=True))]
+        if skill == 'inspect_vector' and outcome.get('driver') == 'DXF' and outcome.get('layers'):
+            analytical += [
+                '## ' + _cell(identity + ' · CAD survey inspection'),
+                _table(['Source', 'Features', 'Geometry', 'Native extent (min X, min Y, max X, max Y)', 'CRS'], [
+                    [outcome.get('source'), layer.get('feature_count'), layer.get('geometry_type'),
+                     ', '.join(str((layer.get('extent') or {}).get(key, '—'))
+                               for key in ('min_x', 'min_y', 'max_x', 'max_y')),
+                     layer.get('crs') or 'Unconfirmed']
+                    for layer in outcome['layers']
+                ]),
+                'Recorded CAD layers: ' + _cell(outcome.get('cad_layer_count')),
+            ]
+            counts = outcome.get('cad_layer_counts') or {}
+            if counts:
+                analytical += ['Layer counts shown for up to 50 names.',
+                               _table(['CAD layer', 'Features'], list(counts.items()))]
+            recommendation = outcome.get('cad_crs_recommendation')
+            if recommendation:
+                analytical += [
+                    '### CRS recommendation',
+                    _table(['Candidate', 'Status', 'Reason', 'Publisher source'], [[
+                        recommendation['candidate'] + ' · ' + recommendation['name'],
+                        recommendation['status'], recommendation['reason'], recommendation['source_url'],
+                    ]]),
+                    'Candidate WGS84 extent (west, south, east, north): '
+                    + _cell(', '.join(map(str, recommendation['candidate_wgs84_bounds']))),
+                ]
+            else:
+                analytical.append('No source-backed CRS recommendation was recorded. Obtain the publisher’s CRS or surveyed control points.')
+            reported = True
         if outcome.get('proposed_ddl'):
             technical += ['Proposed table definition (preflight only):',_cell(outcome['proposed_ddl'])]
         if outcome.get('column_metadata'):
@@ -87,7 +121,7 @@ def handoff(record):
         if basic and ready.get('omissions',{}).get('basic_quality_report') != 0:
             analytical += ['## '+_cell(identity+' · recorded inspection quality'),basic]
             reported=True
-        if stats.get('report_markdown') and (not ready or ready.get('omissions',{}).get('statistical_report')):
+        if stats.get('report_markdown') and '\n## Statistical method details\n' not in ready.get('report_markdown', ''):
             analytical += ['## '+_cell(identity+' · statistical method details'),stats['report_markdown']]
             reported=True
         guidance = outcome.get('field_guidance')

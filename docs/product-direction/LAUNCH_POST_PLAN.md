@@ -7,7 +7,7 @@ Recorded 2026-11-20. **Earlier launch plan.** Goal: publish the first LinkedIn p
 Communication rules: [MARKET_POSITION_AND_STRATEGY.md — Public communication](MARKET_POSITION_AND_STRATEGY.md#public-communication-linkedin-talks-posts).
 Phase 2 context: [PHASE_2_PLAN.md](PHASE_2_PLAN.md) (task **P2-DEMO**).
 
-**2026-11-29: first post published by the owner.** Remaining ideas (Claude/Codex comparison, benchmark write-up) move to post #2 in 1–2 weeks — see [PHASE_2_PLAN.md](PHASE_2_PLAN.md#status-and-next-steps-2026-11-29--read-first).
+**2026-11-29: first post published by the owner.** **2026-12-03:** the Claude/Codex comparison is postponed until agent modes (Phase 4) are ready; post #2 = Phase 2 results (benchmark write-up, diabetes journey, CAD import) after the closeout — see [PHASE_2_PLAN.md](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first).
 
 **Updated 2026-11-23 (owner):** post date stays **by 2026-11-29**. Topic: GIS —
 *"I checked the GIS output of AI coding agents with independent verification"*: the
@@ -150,5 +150,6 @@ non-public talk details; overstate isolation (Docker sandbox, not MicroVM yet).
 
 | Post | When |
 |---|---|
-| Diabetes hero journey with before/after benchmark | End of Phase 2 |
+| Post #2: Phase 2 results — diabetes journey, benchmark 8 → 17 of 27, CAD import | End of Phase 2 |
+| Claude/Codex comparison with independent checks | After Phase 4 (agent modes) |
 | Policy analysis of governors and senators (with quote verification and neutrality rules) | Phase 4 |

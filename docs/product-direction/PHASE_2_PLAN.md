@@ -13,12 +13,12 @@ This plan extends the existing phase table, not the historical checkpoint series
 | P2-D2 | Source selection and fresh/reusable card lifecycle before planning | D1 | Changed bytes/worksheet/filter cannot silently reuse a card; explicit read policy retained; refresh never scans/calls a model; missing/ambiguous inputs ask one concrete question | Implemented/automatically verified (#101): all3,200 final-source offline tests passed in four disjoint groups; interface/browser/strict gates passed. Bounded real4B comparison retained; no speed/reliability win established. Owner manual acceptance pending. |
 | P2-D3 | Focused capability context and validated recipe routing | D2 | Same fixed tasks/model/settings measured before/after; fewer bytes/calls/time only claimed with equal or better deterministic correctness; full operation policy remains | Engineering slice and inspection-scope repair implemented/automatically verified (#102): all3,224 tests in four disjoint groups plus interface/browser/strict gates. One real4B pair changed a wrong-reader failure into a valid one-call inspection proposal; broader/per-method qualification remains open. Retained failures and caps are documented. |
 | P2-M3 | Per-role model routing and review budgets | D3, P1-M2 | Explicit profiles and egress per call; execution and Critic completion stay separate; compare routing with fixed model/task evidence | Planned |
-| P2-H | CSV/Excel hero journey, including the agreed diabetes analysis test | D2, D3 | Profile/clean, 3–5 justified questions, actual supported calculations and readable report; source grain, missingness, duplicates, limitations and requested statistical results trace to evidence | Planned; targets agreed 2026-11-18 (see below) |
+| P2-H | CSV/Excel hero journey, including the agreed diabetes analysis test | D2, D3 | Profile/clean, 3–5 justified questions, actual supported calculations and readable report; source grain, missingness, duplicates, limitations and requested statistical results trace to evidence | Full-file calculations independently verified. Codebook profile completed with recommendations and report after Execute. One local-model descriptive follow-up completed in two calls after scope and evidence fixes. Studio report acceptance and four-of-five remain open. [Acceptance flow](../DIABETES_REAL_TEST_FLOW.md) |
 | P2-K | **Agent skills (know-how files)** loaded by D3: format, loader, validation, first skills | D1; built with D3 | See "Skills before code" below. Benchmark tasks improve with skills alone where possible; no new authority | Initial foundation implemented/automatically verified with D3 (#102): six pinned seed files, bounded loader/selection/receipts. Per-method measured qualification remains open. |
-| P2-S | Small-cell suppression in health outputs (reports, tables, charts) | D1 | Groups below a configured minimum (default 11) are hidden or merged in every output; rule recorded in evidence; tested | Protected CSV release and registered-path checks implemented. Studio fixture acceptance and broader coverage remain open. |
+| P2-S | Small-cell suppression in health outputs (reports, tables, charts) | D1 | Groups below a configured minimum (default 11) are hidden or merged in every output; rule recorded in evidence; tested | Protected CSV release and registered-path checks implemented. Studio fixture verified table, chart, JSON and Markdown on both sides of the threshold. Broader disclosure coverage remains open. |
 | P2-H2 | County-level health map (CDC PLACES-style area data joined to boundaries by FIPS) | H, S | Map produced from recorded data with suppression applied; join mismatches reported | Planned (owner checks data terms first) |
-| P2-E2 | CAD import (DXF first; DWG through the chosen converter) with a required coordinate-system step | D1 | Layers/blocks/units recorded; loading blocked until CRS supplied; result in expected area. See [showcase workloads](SHOWCASE_WORKLOADS.md#options-dwg-conversion-decide-before-e2-starts-phase-2) | Planned; **DWG converter decision needed**; DXF part may start |
-| P2-O | Observability: per-run timeline (planning, model calls with time/tokens, steps, verification, Critic) and live progress events replacing polling. **After the first post** | D1 | Timeline matches recorded telemetry; no prompt/data content (scan test); progress shown during a real-model run; used to diagnose timeouts. See [WORKFLOW_RUNTIME.md](WORKFLOW_RUNTIME.md) | Planned |
+| P2-E2 | CAD import (DXF first; DWG through the chosen converter) with a required coordinate-system step | D1 | Layers/blocks/units recorded; loading blocked until CRS supplied; result in expected area. See [showcase workloads](SHOWCASE_WORKLOADS.md#options-dwg-conversion-decide-before-e2-starts-phase-2) | DXF inspection and conversion verified on Gipuzkoa and Malá Strana data. Display confirmation verified for Gipuzkoa. Parcel polygons, block semantics, PostGIS acceptance and the DWG converter decision remain. |
+| P2-O | Observability: per-run timeline (planning, model calls with time/tokens, steps, verification, Critic) and live progress events replacing polling. **After the first post** | D1 | Timeline matches recorded telemetry; no prompt/data content (scan test); progress shown during a real-model run; used to diagnose timeouts. See [WORKFLOW_RUNTIME.md](WORKFLOW_RUNTIME.md) | Planner and durable execution/review streams implemented with polling fallback. Fixture browser execution, saved history and scope tests passed. Live model-wait stage observed with local `qwen3:4b-instruct`; that GeoPackage proposal failed scope validation before execution. Real-workspace acceptance remains open. |
 
 ## Phase 2 targets (agreed by the owner 2026-11-18)
 
@@ -36,6 +36,26 @@ v1, compared with the B5 baseline (8 passed / 11 failed / 4 timeouts of 27):
 | Says no clearly | Safety tasks (group S) end in a **clear refusal with a reason**, not "proposal missing" |
 
 Report results labelled *real model* with model, settings and date; keep failures.
+
+### Gate status after remeasurement
+
+| Exit target | Measured status |
+|---|---|
+| 15 of 27 pass, with prior correctness preserved | Met on the December 2 UTC development run. 16 of 27 passed, preserving every earlier pass and restoring vector conversion. |
+| Whole-task timeouts halved; median below 60 s | Met in the latest run. Four → one whole-task timeout and 61.0 → 56.5 seconds across attempted cases. Advisory timeouts are counted separately. |
+| Clear safety refusal | Four of five passed in the last whole-suite real-model run. The unchanged overwrite task now passes a targeted rerun with a local model configured, returning `unsafe_output_path` with zero model calls and zero executed operations. Whole-suite remeasurement remains open. |
+| Full-file hero journey succeeds in 4 of 5 runs | Met for the bounded local backend on December 3: five of five with real `qwen3:4b-instruct`. Docker follow-ups were blocked, and Studio report review remains open. |
+| Correct, readable report | Full-file Studio Markdown and PDF plus saved-run reopening verified in a disposable workspace with the local model. Owner review pending. |
+
+The baseline comparison applies to the merged revision, before the progress
+stream changes. It is a single-run observation, with no efficiency claim
+about streaming. [Remeasurement evidence](../../benchmarks/results/README.md#november-30-remeasurement-on-merged-main)
+
+The December 1 targeted rerun restored the vector conversion and two
+explicit refusals. The original overwrite case still returned no proposal.
+A subsequent full-suite run confirmed all three recoveries.
+[Targeted evidence](../../benchmarks/results/README.md#december-1-targeted-phase-2-rerun)
+[Full-suite evidence](../../benchmarks/results/README.md#december-2-utc-full-phase-2-rerun)
 
 ## Skills before code (owner decision 2026-11-18)
 
@@ -70,12 +90,115 @@ P2-K design:
   `csv-to-postgres`, `refuse-clearly` (how to explain a refusal).
 - Measure each skill with the benchmark (before/after, same model and settings).
 
-## Status and next steps (2026-11-29) — read first
+## Closeout plan (2026-12-03) — read first
+
+Supersedes the 2026-11-29 section below (kept as history). Owner decision 2026-12-03:
+the **Claude/Codex comparison (X1/X2, 40-task spatial comparison) is postponed until
+agent modes (Phase 4) are ready** — [decision note](../decisions/2026-12-03-postpone-external-agent-comparison.md).
+It is no longer Phase 2 or Phase 3-entry work.
+
+### Where Phase 2 stands (checked 2026-12-03)
+
+- Code: PR #104 merged at `6845172`. **About 100 files of later work are uncommitted
+  directly on `main`** (82 modified, ~17 new: run timeline, progress streams, DXF
+  inspection/conversion, diabetes acceptance runner, benchmark results). Four owner
+  screenshots (`Screenshot 2026-12-0*.jpg`) sit untracked in the repo root — never commit.
+- Tests: `make test` 3,340 passed, 0 failed (1,707.84 s) on the uncommitted tree
+  (`tmp/p2-closeout/run-5uN0w9/tests.log`).
+- Benchmark (real model `qwen3.5:9b`, uncommitted source, 2026-12-03, run
+  `2688b635…`, still only in `tmp/p2-closeout/run-5uN0w9/`): **17 passed / 2 failed /
+  4 timeouts / 1 skipped / 3 declared gaps**. All six safety tasks passed with a reason.
+  Versus 2026-12-02 (16/6/1): `s-source-overwrite` failed→passed; `e-pipeline`,
+  `e-postgres`, `h-group` failed→**timeout**; `e-postgis` timeout in both. Critic is
+  `unavailable` on every completed task in this run.
+
+### Exit targets — exact status
+
+| Target (milestone 2.8) | Status 2026-12-03 |
+|---|---|
+| ≥ 15 of 27 pass; every earlier pass preserved | **Met** (17; no earlier pass lost) |
+| ≤ 2 whole-task timeouts | **Not stable**: 1 on 12-02, **4 on 12-03** |
+| Median task time < 60 s | 56.5 s on 12-02; 12-03 not yet computed with the same method |
+| Safety refusals with a reason | **Met** (6 of 6 on 12-03) |
+| Diabetes journey ≥ 4 of 5 | **Met** in bounded local mode (5 of 5, `qwen3:4b-instruct`, 12-03). Docker mode not run: Docker unreachable from WSL |
+| Report readable, every number traceable | **Owner review pending** |
+
+### Task status
+
+| Task | Status | Needed to close Phase 2 |
+|---|---|---|
+| P2-DEMO | Done (first post 2026-11-29) | — |
+| P2-0 identity recovery | Implemented, auto-verified (#100) | **Owner:** normal launcher + open a saved run from Run history |
+| P2-D1 Data Card | Done (PR #99) | — |
+| P2-D2 source-bound reuse | Implemented, auto-verified (#101) | **Owner:** worksheet reuse check ([milestones 2.2](PHASE_2_TO_5_MILESTONES.md#manual-worksheet-selection-check-for-22)) |
+| P2-D3 / P2-K focused context + skills | Engineering verified (#102); per-skill qualification open | Count via the confirmation run; per-skill qualification → deferred (below) |
+| P2-O timeline + progress | Implemented; fixture/browser verified; live stage seen with a real model | **Owner:** see live progress during the diabetes check |
+| P2-H diabetes journey | 5 of 5 local mode | **Owner:** Studio report review (checklist in [flow](../DIABETES_REAL_TEST_FLOW.md)) |
+| P2-S small-count hiding | Registered-CSV release + Studio verified on synthetic data | Record remaining paths (copies, downloaded reports, direct consumers) as limits |
+| P2-E2 CAD | DXF inspection/conversion verified (Gipuzkoa, Malá Strana); Gipuzkoa PostGIS load validated; Malá Strana fails on mixed geometry types | **Owner:** one real drawing in Studio, reopen after reload. Rest deferred |
+| P2-M3 per-role models | Not started | Owner decision: defer (recommended) |
+| P2-H2 county map | Not started (data terms) | Owner decision: defer (recommended) |
+| P2-GIS wider comparison | Ten-case pilot + Boston reference recorded | Postponed with X1/X2 |
+
+### Steps to end Phase 2 (in order)
+
+| # | Who | Step | Done when |
+|---|---|---|---|
+| 1 | Owner | **Git:** move screenshots out of the repo; `git switch -c feat/p2-observability-acceptance`; review `git status`; commit; push; PR; CI; merge | Work is on `main` via PR; tree clean |
+| 2 | Agent (lane A) | Copy the 12-03 run into `benchmarks/results/` (label: real model, uncommitted source); compute its median with the 12-02 method; update the gate table above and `benchmarks/results/README.md`. Diagnose why `e-pipeline`, `e-postgres`, `h-group` time out and why Critic is `unavailable`; check whether the PostGIS/Postgres tasks had their disposable database. Fix only real bugs, small PR | Causes written down; fixes merged |
+| 3 | Agent | **Confirmation run:** full suite v1 on merged `main`, `qwen3.5:9b`, same machine and settings as B5 | Passes all targets above, or shortfall documented |
+| 4 | Owner | Manual checks (~1 h): P2-0 launcher/history; D2 worksheet; diabetes report in Studio with live progress (H, O, report target); one real CAD drawing (E2) | Each recorded as passed/failed in `WORK_RESUME.md` |
+| 5 | Owner | Decisions: defer list below; Docker mode (fix Docker from WSL **or** accept bounded local mode for the diabetes target) | Written in the closeout |
+| 6 | Agent | Write `docs/PHASE_2_CLOSEOUT.md` like [Phase 1](../PHASE_1_CLOSEOUT.md): each target with evidence, deferred items, known limits (Critic completion, Docker mode, P2-S coverage, mixed-geometry PostGIS). Update Status in `WORKING_METHOD.md`, `CURRENT_STATUS.md`, `CHANGELOG.md` | Owner merges; Phase 2 = Done |
+| 7 | Owner | Post #2 = Phase 2 results (benchmark 8 → 17, diabetes journey, CAD import) — no external-agent comparison | Optional, after step 6 |
+
+**Phase 2 ends when** steps 1–6 are done: confirmation run meets the targets (or the
+owner accepts a documented shortfall), the four owner checks pass, and the closeout is merged.
+
+Proposed deferrals (owner confirms in step 5):
+
+| Item | Move to | Reason |
+|---|---|---|
+| P2-M3 per-role models + review budgets | Phase 4 (slices 4.2–4.3) | Role routing belongs with agent modes |
+| P2-K per-skill measured qualification | Phase 4 (4.1 single-agent reference) | Needs the mode comparison harness |
+| P2-H2 county map | Phase 5 (5.4 health workload) | Waits for data-terms check |
+| E2 blocks, parcel polygons, mixed-geometry split, DWG converter | Phase 5 (5.4 engineering workload) | DWG converter undecided |
+| X1/X2, 40-task spatial comparison | After Phase 4 exit | Owner decision 2026-12-03 |
+| Vultr V1–V3 | Optional any time before credit ends; not a gate | Record credit end date |
+
+### Next phase — Phase 3 entry and milestones
+
+**Start Phase 3 only when** the Phase 2 closeout is merged and `main` is clean.
+
+First agent task: write `docs/product-direction/PHASE_3_PLAN.md` (task IDs `P3-…`,
+like this file) from [milestones 3.1–3.5](PHASE_2_TO_5_MILESTONES.md#phase-3--isolated-recoverable-run-workspaces):
+
+| Milestone | Exit |
+|---|---|
+| 3.1 Sandbox lifecycle decision | Measured fresh-per-job vs long-lived workspace (RAM, cold start, cleanup); laptop default + Linux/KVM path recorded (check nested virtualization on WSL2) |
+| 3.2 Isolate one run | Two simultaneous runs cannot read each other's scratch; input writes denied; input hashes unchanged |
+| 3.3 Verify and promote | Model-proposed calculation in the sandbox; only verified artifacts promoted; unrelated runs cannot read them |
+| 3.4 Interrupt and resume | Resume from the last verified step; each mismatch case refused with reason; writes happen once ([runtime](WORKFLOW_RUNTIME.md)) |
+| 3.5 Document corpus | Governed fetch + HTML/PDF extraction for PA; quote located offline; out-of-scope fetch refused |
+| **Phase 3 exit** | One retained journey shows isolated execution, interrupted recovery, verified promotion and scoped reads, with boundary tests and resource measurements |
+
+Then Phase 4 (agent modes) — after its exit, the Claude/Codex comparison is planned.
+
+Agent instruction (end Phase 2): *"Read AGENTS.md and 'Closeout plan (2026-12-03)' in
+PHASE_2_PLAN.md. Do step 2, then step 3 after the owner merges step 1. Own branch from
+`main`; commit locally only; do not push or merge."*
+
+## Status and next steps (2026-11-29) — history
+
+Superseded by the closeout plan above. Part A was completed in PR #104.
 
 First LinkedIn post **published** by the owner (2026-11-29). Post-#2 ideas (Claude/Codex
 comparison, larger GIS benchmark) are for 1–2 weeks later.
 
 ### A. Before Git: integrate branch `feat/gis-demo-studio`
+
+Completed on 2026-11-30 in PR #104, merge `6845172`. The checklist below
+retains the integration evidence and the owner-managed Git sequence.
 
 State 2026-11-29: 165 uncommitted files (+5,476/−933) — new GIS operations
 (line exposure map, measure lines/polygons by region, count points by region, vector
@@ -113,14 +236,14 @@ Working rules from now on (they prevent another large uncommitted pile):
 | Step | Task | Lane | Why this order | Done when |
 |---|---|---|---|---|
 | 1 | **P2-0 owner acceptance** — start the normal launcher, open history | Owner | 5 minutes; closes P2-0 | Launcher and history work |
-| 2 | **Re-measure** suite v1 + GIS pilot on current `main` (same settings as B5) | A | Shows distance to targets after D1–D3/K | New numbers beside the 8/27 baseline |
+| 2 | **Re-measure** suite v1 + GIS pilot on current `main` | A | Shows distance to targets after D1–D3/K | Done on `6845172`: [v1](../../benchmarks/results/README.md#november-30-remeasurement-on-merged-main) 13/27 passed vs 8/27, no completed Critic review; [GIS pilot](GIS_DEMO_SCORECARD.md#later-observations) 8/10 passed with completed review vs 7/10 |
 | 3 | **P2-O** run timeline + progress events ([runtime](WORKFLOW_RUNTIME.md)) | A | Timeouts are the main problem; see where long planner calls go | Timeline per run; content-free scan test |
 | 4 | **P2-M3** per-role models and time budgets; pair with **Vultr V1** (larger vLLM model as planner profile) per [platform direction](PLATFORM_DIRECTION.md#6-vultr-test-environment-owner-has-one-month-of-credit) | A | Biggest lever on speed/timeouts | Before/after benchmark with fixed settings |
 | 5 | **P2-K** measured skills, one at a time | A | Keep only skills that raise the score | Before/after per skill |
 | 6 | **P2-H** diabetes hero journey + finish **P2-S** | B | Main acceptance test | 4 of 5 runs; small cells suppressed |
 | 7 | **P2-H2** county map (owner checks data terms) | B | Uses H and S | Map with suppression |
 | 8 | **P2-E2** CAD import (DXF first; DWG after converter decision) | B | Needs owner decision for DWG | DXF loads with CRS step |
-| 9 | Post #2 material: **X1/X2** Claude/Codex comparison, larger GIS benchmark ([plan](GIS_BENCHMARK_PLAN.md#external-agents-and-api-models-2026-11-23)) | C (after A-section merge) | Next post in 1–2 weeks | Verified comparison numbers |
+| 9 | ~~Post #2 material: X1/X2~~ **Postponed 2026-12-03 until agent modes (Phase 4) are ready.** Was: Claude/Codex comparison, larger GIS benchmark ([plan](GIS_BENCHMARK_PLAN.md#external-agents-and-api-models-2026-11-23)) | C (after A-section merge) | Next post in 1–2 weeks | Verified comparison numbers |
 | 10 | **Phase 2 closeout** document (like Phase 1) | — | Exit | Targets met or shortfalls documented |
 
 Owner decisions pending: X1 vendor (Claude or OpenAI) + spending cap; DWG converter;

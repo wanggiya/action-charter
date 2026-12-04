@@ -7,6 +7,13 @@ from geoagent_harness.contracts.redaction import redact_text
 
 def send_post_error(self, route_context, exc):
     from geoagent_harness.contracts.task_context import DuplicateAction, ActionStorageError
+    from geoagent_harness.core.policy.plan import ExplicitRequestRefusal
+    if isinstance(exc, ExplicitRequestRefusal):
+        self._send(HTTPStatus.UNPROCESSABLE_ENTITY, {
+            'error': str(exc), 'code': exc.code, 'retryable': False,
+            'approval_performed': False, 'execution_performed': False,
+        })
+        return True
     if isinstance(exc, DuplicateAction):
         self._send(HTTPStatus.CONFLICT, {'error':str(exc),'code':'action_already_claimed',
             'action_run_id':exc.run_id,'action_id':exc.identity,'previous_action_status':exc.status,

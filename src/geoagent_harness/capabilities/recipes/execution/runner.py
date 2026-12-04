@@ -98,6 +98,7 @@ def _validate_conversion_step(
         output_root=settings.output_root,
         source_layer=typed.source_layer,
         target_layer=typed.target_layer,
+        source_epsg=typed.source_epsg,
     )
 
 def _validate_raster_conversion_step(

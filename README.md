@@ -35,7 +35,7 @@ Open **http://127.0.0.1:5173**. For the synthetic write demo, add
 the interface before executing.
 
 [Documentation](docs/README.md) · [Project status](context/CURRENT_STATUS.md) ·
-[Benchmarks](docs/BENCHMARKS.md) · [Turf.js operations](docs/product-direction/TURF_COVERAGE.md#governed-turf-runtime) · [Previous README](docs/development/README_BEFORE_GIS_DEMO.md)
+[Benchmarks](docs/BENCHMARKS.md) · [Turf.js operations](docs/product-direction/TURF_COVERAGE.md#governed-turf-runtime) · [Survey DXF inspection](docs/product-direction/SHOWCASE_WORKLOADS.md#real-survey-dxf-reference-for-p2-e2) · [Previous README](docs/development/README_BEFORE_GIS_DEMO.md)
 
 The Python distribution is `actioncharter`. Compatibility names include the
 `geoagent_harness` package and the `geoagent` CLI.

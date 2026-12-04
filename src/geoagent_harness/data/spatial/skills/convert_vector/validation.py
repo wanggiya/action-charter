@@ -201,6 +201,7 @@ def validate_vector_conversion(
     target_layer: str | None = None,
     extent_tolerance: float = 1e-8,
     _target_epsg: int | None = None,
+    source_epsg: int | None = None,
 ) -> ConvertVectorValidationResult:
     """Compare source and converted vector datasets."""
 
@@ -288,6 +289,10 @@ def validate_vector_conversion(
             "source or target layer could not be read"
         ) from exc
 
+    if source_epsg is not None:
+        if source_inspection.driver != 'DXF' or expected_driver != 'GPKG' or source_frame.crs is not None:
+            raise ConvertVectorValidationError('Explicit source EPSG applies to unknown-CRS DXF to GeoPackage only')
+        source_frame = source_frame.set_crs(epsg=source_epsg)
     if _target_epsg is not None:
         if expected_driver != 'GPKG' or source_frame.crs is None:
             raise ConvertVectorValidationError('Reprojection requires a known source CRS and GeoPackage output')
@@ -415,13 +420,13 @@ def validate_vector_conversion(
         ),
     ]
 
-    if _target_epsg is not None:
+    if _target_epsg is not None or source_epsg is not None:
         coordinates_match = source_frame.geometry.to_wkb().reset_index(drop=True).equals(
             target_frame.geometry.to_wkb().reset_index(drop=True))
         attributes_match = source_frame.drop(columns=source_frame.geometry.name).reset_index(drop=True).equals(
             target_frame.drop(columns=target_frame.geometry.name).reset_index(drop=True))
         checks.extend([
-            _check(name='coordinates_reprojected', passed=coordinates_match,
+            _check(name='coordinates_reprojected' if _target_epsg is not None else 'coordinates_preserved', passed=coordinates_match,
                    expected=True, actual=coordinates_match),
             _check(name='attribute_values_preserved', passed=attributes_match,
                    expected=True, actual=attributes_match),

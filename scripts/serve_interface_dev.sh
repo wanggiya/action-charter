@@ -20,6 +20,8 @@ import sys
 from pathlib import Path
 import geoagent_harness.apps.http.server as server
 import geoagent_harness.task_actions.conversation as conversation
+from geoagent_harness.contracts.workflow import InspectVectorResult
+from geoagent_harness.data.spatial.skills.inspect_vector.service import MAX_DXF_FEATURES
 
 host, port, root = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
 handler_source = inspect.getsource(server._handler)
@@ -28,6 +30,8 @@ print(f"Interface API source: {server.__file__}", flush=True)
 print(f"Planner contract revision: {conversation.PLANNER_CONTRACT_REVISION}", flush=True)
 print(f"Planner conversation source: {conversation.__file__}", flush=True)
 print(f"Planner recipe-save route occurrences: {handler_source.count(route)}", flush=True)
+print("DXF drawing preview: " + ("available" if "cad_map_preview" in InspectVectorResult.model_fields else "unavailable"), flush=True)
+print(f"DXF inspection feature limit: {MAX_DXF_FEATURES:,}", flush=True)
 print(f"Listening on http://{host}:{port}", flush=True)
 try:
     server.serve_interface_api(project_root=root, host=host, port=port)

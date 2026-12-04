@@ -2,6 +2,8 @@ import { type ResultRecord } from "../components/ResultsWorkspace";
 import { formulaText } from "../components/CalculationEditor";
 import { Bot, Database, FileCheck2, LockKeyhole, FileInput, Wrench, ShieldCheck } from "lucide-react";
 import { operationDependencies, type PinDirection } from "../lib/operation-graph";
+import { bezierGeometry } from "../lib/graph-drag-preview";
+import { CRITIC_NODE_ID } from "../lib/critic-graph";
 import { skillLabel } from "../lib/skill-labels";
 import { type InspectionRun } from "../lib/interface-api";
 import type { Handoff } from "../lib/intent-api";
@@ -109,6 +111,30 @@ export const edgePoint = (node: WorkflowData["nodes"][number], role: "from" | "t
     ? { x: node.x + (role === "from" ? 190 : -3), y: node.y + offset.horizontal }
     : { x: node.x + offset.vertical, y: node.y + (role === "from" ? 108 : -3) };
 };
+
+export function workflowEdgeGeometry(start: WorkflowData["nodes"][number], end: WorkflowData["nodes"][number],
+  kind: EdgeKind, horizontal: boolean) {
+  if (horizontal && end.id === CRITIC_NODE_ID && start.id === "planned_outcome") {
+    const route = bezierGeometry({x:start.x + 95,y:start.y + 108}, {x:end.x + 95,y:end.y - 3}, false);
+    return {...route, labelX:route.labelX + 8};
+  }
+  const from = edgePoint(start, "from", kind, horizontal);
+  const to = edgePoint(end, "to", kind, horizontal);
+  // When the blocks clear one another vertically, go through the gap between
+  // them and approach both side ports horizontally.
+  if (horizontal && to.x < from.x + 36 && Math.abs(to.y - from.y) >= 128) {
+    const middleX = (from.x + to.x) / 2;
+    const middleY = (from.y + to.y) / 2;
+    const quarterY = (to.y - from.y) / 4;
+    const lead = Math.min(48, Math.abs(quarterY));
+    return {
+      path: `M ${from.x} ${from.y} C ${from.x + lead} ${from.y}, ${from.x + lead} ${middleY - quarterY}, ${middleX} ${middleY} S ${to.x - lead} ${to.y}, ${to.x} ${to.y}`,
+      labelX: middleX,
+      labelY: middleY - 9,
+    };
+  }
+  return bezierGeometry(from, to, horizontal);
+}
 
 export const minimapSize = { width: 140, height: 90 };
 

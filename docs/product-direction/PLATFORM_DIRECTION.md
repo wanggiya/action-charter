@@ -57,7 +57,9 @@ Reverse direction (Phase 6, or earlier for the checker): publish the GIS output
 checker as an MCP tool / agent skill so Codex and Claude users can verify their own
 spatial work.
 
-## 4. Claude and OpenAI models before Phase 3 (task X1)
+## 4. Claude and OpenAI models (task X1)
+
+> **Postponed 2026-12-03:** X1 and X2 wait until agent modes (Phase 4) are ready; planned after the Phase 4 exit ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)). The design below is unchanged.
 
 Owner decision: use API models from Anthropic and/or OpenAI **before Phase 3**, with
 the option to enable only one to save tokens and cost.
@@ -85,7 +87,9 @@ Acceptance: one GIS pilot task and one benchmark suite run through each enabled
 vendor profile; refused request for non-synthetic data with zero upstream requests;
 tokens/cost recorded; no key in logs/evidence.
 
-## 5. External coding agents — first-post experiment (task X2, before 11-29)
+## 5. External coding agents — comparison experiment (task X2)
+
+> **Postponed 2026-12-03** with X1 (see section 4). Not used in the first post.
 
 Run outside the product, by script or by hand: give each of the ten GIS pilot tasks
 (synthetic fixtures) to **Claude Code and/or Codex** in a fresh temporary folder inside
@@ -147,10 +151,11 @@ cluster-operations agents already exist.
 
 | When | Work |
 |---|---|
-| Now → 11-29 | X1 (one vendor first), X2 external-agent check experiment, GIS pilot, first post |
-| Vultr month | V1 → V2 → (V3) |
+| Done 11-29 | GIS pilot, first post (without X1/X2) |
+| Vultr month | Optional: V1 → V2 → (V3); not a phase gate |
 | Phase 2 | Continues per [PHASE_2_PLAN.md](PHASE_2_PLAN.md) after the post |
 | Phase 3 | Own sandbox code worker with verified promotion |
 | Phase 4 | Single-agent Personal default; multi-agent for Platform |
+| After Phase 4 exit | X1 API profiles + X2 Claude/Codex comparison, 40-task spatial comparison (postponed 2026-12-03) |
 | Phase 6 | External agents as optional workers; MCP tools including the GIS checker; M4 adapters if needed |
 | Phase 7 | Platform: Docker Compose, then Kubernetes per section 7 |

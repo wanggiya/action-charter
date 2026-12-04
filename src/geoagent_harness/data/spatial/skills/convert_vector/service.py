@@ -100,6 +100,7 @@ def convert_vector(
     settings: MCPSettings,
     source_layer: str | None = None,
     target_layer: str | None = None,
+    source_epsg: int | None = None,
     writer: VectorWriter | None = None,
 ) -> ConvertVectorResult:
     """Create one new output pending deterministic validation."""
@@ -118,6 +119,7 @@ def convert_vector(
             output_root=settings.output_root,
             source_layer=source_layer,
             target_layer=target_layer,
+            source_epsg=source_epsg,
         )
     except ConvertVectorPolicyError as exc:
         raise ConvertVectorError(
@@ -148,6 +150,8 @@ def convert_vector(
             "approved source layer could not be read"
         ) from exc
 
+    if source_epsg is not None and plan.source_driver == "DXF" and frame.crs is None:
+        frame = frame.set_crs(plan.source_crs)
     if frame.crs is None:
         raise ConvertVectorError(
             "source layer has no CRS; conversion "
@@ -181,6 +185,17 @@ def convert_vector(
             raise ConvertVectorError(
                 "vector writer created an empty output"
             )
+
+        if source_epsg is not None:
+            from geoagent_harness.data.spatial.skills.convert_vector.validation import validate_vector_conversion
+            validation = validate_vector_conversion(
+                path=path, target_path=temporary, input_root=settings.input_root,
+                output_root=settings.output_root, source_layer=plan.source_layer,
+                target_layer=plan.target_layer, source_epsg=source_epsg,
+            )
+            if not validation.passed:
+                failed = ", ".join(check.name for check in validation.checks if not check.passed)
+                raise ConvertVectorError(f"DXF output failed validation before publication: {failed}")
 
         os.chmod(
             temporary,

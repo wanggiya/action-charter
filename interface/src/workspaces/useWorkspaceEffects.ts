@@ -1,5 +1,5 @@
 import { currentChatId, matchesPlanRun } from "../lib/use-plan-run";
-import { runActive, runs as workflowRuns, runSchema } from "../lib/workflow-tools";
+import { runActive, workflowProgressPending, watchWorkflowRun } from "../lib/workflow-tools";
 import { useEffect } from "react";
 import { loadWorkflowCatalog, loadWorkflowProjection } from "../lib/load-workflow";
 import { loadRecipeTemplates } from "../lib/load-recipe-templates";
@@ -17,7 +17,7 @@ export function useWorkspaceEffects(context: WorkspaceModel & WorkspaceActions) 
   setBaseGraphSelection, setLoadNotice, setRecipeTemplates, setSelectedTemplateId, setTemplateParameters, 
   setRecipeIdHint, setTemplateNotice, templatePanelOpen, plannerOpen, dataResources, setDataResources, 
   setPlannerSkills, setPlannerNotice, plannerSkills, setSavedPlanInventory, plannerRequestDebounceRef, 
-  orientation, zoom, fitGraph, displayedWorkflow, refreshGraphSources, savedPlannerResult, setDraggingNodeId, 
+  orientation, zoom, openGraphView, historicalRecord, displayedWorkflow, refreshGraphSources, savedPlannerResult, setDraggingNodeId,
   nodeDragRef, pendingNodePosition, graphSelection, editedPlan, setConnectionsOpen, setOperationTarget, 
   setConnectionToRemove, submittedInspection, setSubmittedInspection, acceptSubmittedInspection, 
 }=context;
@@ -35,12 +35,15 @@ useEffect(()=>{
     window.addEventListener('actioncharter:planner-propose-goals',openGoalAdvice);
     return()=>window.removeEventListener('actioncharter:planner-propose-goals',openGoalAdvice);
   },[]);
+const reviewRunId = workflowRun && !runActive(workflowRun) &&
+    workflowProgressPending(workflowRun) ? workflowRun.run_id : undefined;
 useEffect(()=>{
-    if(!workflowRun?.agent_mode||runActive(workflowRun)||!['queued','running'].includes(workflowRun.critic_review?.status??''))return;
-    const identity=workflowRun.run_id;let active=true;
-    const timer=window.setTimeout(()=>{void workflowRuns({action:'read',run_id:identity}).then(value=>{const next=runSchema.parse(value);if(active)setWorkflowRun(current=>current?.run_id===identity?next:current);}).catch(()=>{});},700);
-    return()=>{active=false;window.clearTimeout(timer);};
-  },[workflowRun]);
+    if (!reviewRunId) return;
+    return watchWorkflowRun(reviewRunId, next => {
+      setWorkflowRun(current=>current?.run_id===reviewRunId?next:current);
+      return workflowProgressPending(next);
+    }, () => {});
+  },[reviewRunId]);
 useEffect(() => { if (workflowNotice && workflowReviewOpen && !workflowBusy && !workflowAuthorization) workflowNoticeRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" }); }, [workflowNotice, workflowReviewOpen, workflowBusy, workflowAuthorization]);
 useEffect(() => () => { if (nodeFrameRef.current !== null) cancelAnimationFrame(nodeFrameRef.current); if (connectionFrameRef.current !== null) cancelAnimationFrame(connectionFrameRef.current); }, []);
 useEffect(() => {
@@ -116,7 +119,20 @@ useEffect(() => () => {
     if (plannerRequestDebounceRef.current !== null) window.clearTimeout(plannerRequestDebounceRef.current);
   }, []);
 useEffect(() => { requestAnimationFrame(updateViewport); }, [orientation, updateViewport, zoom]);
-useEffect(() => { const frame = requestAnimationFrame(fitGraph); return () => cancelAnimationFrame(frame); }, [displayedWorkflow.id, orientation]);
+useEffect(() => {
+    const element = canvasWindowRef.current;
+    if (!element) return;
+    let opened = false;
+    function openWhenVisible() {
+      if (opened) return;
+      opened = openGraphView();
+      if (opened) observer.disconnect();
+    }
+    const observer = new ResizeObserver(openWhenVisible);
+    observer.observe(element);
+    const frame = requestAnimationFrame(openWhenVisible);
+    return () => {observer.disconnect();cancelAnimationFrame(frame);};
+  }, [displayedWorkflow.id, graphSelection, historicalRecord?.entry.id, orientation]);
 useEffect(() => {
     void refreshGraphSources();
   }, []);

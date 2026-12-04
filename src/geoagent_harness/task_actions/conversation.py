@@ -417,6 +417,9 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         from geoagent_harness.capabilities.registry.registry import planning_dependencies
         available = planning_dependencies(available, root)
         explicit_sources = _input_references(request.message, root)['existing_supplied_paths']
+        from geoagent_harness.task_actions.inspection_policy import reject_explicit_unsupported_request
+        reject_explicit_unsupported_request(request.message, explicit_sources)
+
         from geoagent_harness.task_actions.protected_releases import planner_release_summary
 
         referenced_sources = explicit_sources or ([followup['source']] if followup and followup.get('source') else [])
@@ -455,7 +458,13 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         if exploration is not None and not request.method_id and not request.successful_method_id:
             if 'inspect_csv' not in available:
                 raise InterfaceApiError('Read-only exploration requires inspect_csv in the selected skills; clear the selection or include it.')
-            analytical = run_session(root,request.message,exploration,owner=request.conversation_id,previous=state.analytical_session if re.match(r'\s*(?:continue exploring|explore further|summarize these findings|explain these findings|compare these groups)\b',request.message,re.I) else None,model_client=model_client)
+            recorded_guidance = []
+            if re.search(r'\brecorded (?:full-file )?inspection\b', request.message, re.I):
+                from geoagent_harness.task_actions.result_exploration import view_context
+                recorded = view_context(root, request.conversation_id, base) or {}
+                recorded_guidance = [item['field_guidance'] for item in recorded.get('results', ())
+                                     if 'field_guidance' in item]
+            analytical = run_session(root,request.message,exploration,owner=request.conversation_id,recorded_guidance=recorded_guidance,previous=state.analytical_session if re.match(r'\s*(?:continue exploring|explore further|summarize these findings|explain these findings|compare these groups)\b',request.message,re.I) else None,model_client=model_client)
             with _LOCK:
                 latest=_read(path,request.conversation_id, project_root=root)
                 if latest.revision!=request.expected_revision:
@@ -477,7 +486,7 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     state.task_revision=value['task_revision']
                 else:_write(path,state)
             return _response(state,False,models,root)
-        from geoagent_harness.task_actions.inspection_planning import plan_for_request, save_turn
+        from geoagent_harness.task_actions.inspection_planning import explicit_vector_conversion, plan_for_request, save_turn
         from geoagent_harness.task_actions.inspection_policy import planning_discovery
         candidate = _exact_inspection_plan(request.message,available) if not request.method_id and not request.successful_method_id else None
         # Complete analytical requests need no inference even through the legacy
@@ -485,6 +494,11 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         # not whether a fully specified profile can be planned deterministically.
         exact_plan = candidate if candidate is not None and (planning_discovery.get() is not None
             or any(step.arguments.get('analysis') is not None for step in candidate.steps)) else None
+        if exact_plan is None and base is None and not request.method_id and not request.successful_method_id:
+            conversion = explicit_vector_conversion(request.message, available)
+            if conversion and conversion.steps[0].arguments['path'] in explicit_sources:
+                exact_plan = conversion
+
         if exact_plan is not None:
             return save_turn(root,path,state,request,base,selected,available,models,exact_plan)
         helper_note, helper_receipt = context_for_turn(root, request.conversation_id, base, available)
@@ -923,13 +937,16 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                 'For example, intersect takes one FeatureCollection: parameters=[{"type":"FeatureCollection","features":[{"$input":0},{"$input":1}]}], with two paths in input_paths.',
                 'For a dependent measurement use parameters=[{"$step":"step_1"}] and depends_on=["step_1"]. Do not repeat the files or invent intermediate paths. Keep the exact source_reference_checks paths.',
             ]
+        from geoagent_harness.agents.roles.planner.prompt_scope import (
+            focus_geopackage_layer_instructions, requests_dxf_conversion,
+        )
+        dxf_conversion = requests_dxf_conversion(request.message)
         if (set(supplied_schemas)=={'inspect_vector', 'convert_vector'} and base is None
                 and not state.acquisition_enabled and not view_intent
                 and re.search(r'\.gpkg\b', request.message, re.I)
-                and re.search(r'\blayer\b', request.message, re.I)
+                and (dxf_conversion or re.search(r'\blayer\b', request.message, re.I))
                 and not requests_evidence_report(request.message)):
-            from geoagent_harness.agents.roles.planner.prompt_scope import focus_geopackage_layer_instructions
-            focus_geopackage_layer_instructions(system)
+            focus_geopackage_layer_instructions(system, dxf=dxf_conversion)
         elif requests_statistics(request.message) and set(supplied_schemas)=={'inspect_csv'} and not state.acquisition_enabled:
             from geoagent_harness.agents.roles.planner.prompt_scope import focus_statistics_instructions
             focus_statistics_instructions(system)

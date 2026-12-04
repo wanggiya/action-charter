@@ -56,3 +56,10 @@ def post_4_conversation(self, route_context, payload):
     from geoagent_harness.task_actions.conversation import TurnRequest, conversation_turn
     response = conversation_turn(TurnRequest.model_validate(payload), project_root=project_root)
     return response
+
+
+def get_submission_progress(self, route_context, match):
+    """Stream bounded, content-free observations for one submission."""
+    from geoagent_harness.apps.http.progress import stream_submission_progress
+
+    stream_submission_progress(self, route_context.project_root, *match.groups())

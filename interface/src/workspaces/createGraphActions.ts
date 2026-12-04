@@ -2,14 +2,14 @@ import { freePosition } from "../lib/use-graph-layout";
 import { materializeDependencies, canConnectOperations, connectOperations, disconnectOperations, deleteOperation, pinConnections, breakPinConnections, movePinConnections, type PinDirection } from "../lib/operation-graph";
 import { skillLabel } from "../lib/skill-labels";
 import { validatePlanEdit, saveGeneratedPlannerPlan } from "../lib/interface-api";
-import { canonicalDragPosition, displayDragPosition, bezierGeometry, createNodeDragPreview } from "../lib/graph-drag-preview";
+import { canonicalDragPosition, displayDragPosition, createNodeDragPreview } from "../lib/graph-drag-preview";
 import { loadSavedPlans, type InterfacePlannerResult, type PlannerSkillCatalog } from "../lib/interface-api";
 import { type EdgeKind, type NodeCategory, type NodeGroup, type NodeKind, type Workflow as WorkflowData } from "../lib/workflow";
-import { OverlayName, ConnectionDrag, edgeKindOf, PortFamily, portFamilyOf, availablePortFamilies, edgeWouldCreateCycle, edgePoint, clamp, plannerWorkflow } from './model';
+import { OverlayName, ConnectionDrag, edgeKindOf, PortFamily, portFamilyOf, availablePortFamilies, edgeWouldCreateCycle, edgePoint, workflowEdgeGeometry, clamp, plannerWorkflow } from './model';
 import type {ActionContext} from './action-contracts';
 
 export function createGraphActions(context: ActionContext) {
- const { graphSelection, setHistoricalRecord, setGraphSelection, historyReturnRef, setOutcomeOpen, setOrientation, 
+ const { graphSelection, setHistoricalRecord, setGraphSelection, historyReturnRef, setOutcomeOpen, setOrientation, setInspectorClosed,
   canvasWindowRef, canvasSize, zoom, camera, canvasPanRef, setAddMenu, setPinMenu, updateViewport, 
   suppressCanvasMenu, overlayPositions, overlayDragRef, setOverlayPositions, setTemplateTopologyBaseline, 
   setLoadedTemplateId, setDraft, workflow, setMode, setLoadNotice, connectionDragRef, setConnectionDrag, 
@@ -24,7 +24,15 @@ export function createGraphActions(context: ActionContext) {
   setVerifiedPlanApproval, setCompiledPlanRecipe, setSavedPlanRecipe, setPlanExecutionPreview, 
   setPlannerReviewConfirmed, setPlanRecipeReviewConfirmed, setWorkflow, setLocalGraph, setSavedPlanInventory, 
 }=context;
-const returnFromHistory=()=>{if(graphSelection!=='chat-history'){setHistoricalRecord(null);return;}setHistoricalRecord(null);setGraphSelection(historyReturnRef.current);setOutcomeOpen(false);};
+const returnFromHistory = () => {
+    setHistoricalRecord(null);
+    if (graphSelection !== 'chat-history') return;
+    const previous = historyReturnRef.current;
+    setGraphSelection(previous.graph);
+    setSelectedId(previous.selected);
+    setInspectorClosed(previous.inspectorClosed);
+    setOutcomeOpen(false);
+};
 
 const toggleOrientation = () => {
     context.actions().cancelNodeLayoutDrag();
@@ -344,7 +352,7 @@ const startNodeDrag = (node: WorkflowData["nodes"][number], event: React.Pointer
       const path = group?.querySelector<SVGPathElement>("path");
       const start = nodes.find((item) => item.id === edge.from), end = nodes.find((item) => item.id === edge.to);
       if (!path || !start || !end) return [];
-      return [{ path, label: group?.querySelector<SVGTextElement>("text") ?? null, geometry: (position: { x: number; y: number }) => bezierGeometry(edgePoint(edge.from === node.id ? { ...start, ...position } : start, "from", edgeKindOf(edge), horizontal), edgePoint(edge.to === node.id ? { ...end, ...position } : end, "to", edgeKindOf(edge), horizontal), horizontal) }];
+      return [{ path, label: group?.querySelector<SVGTextElement>("text") ?? null, geometry: (position: { x: number; y: number }) => workflowEdgeGeometry(edge.from === node.id ? { ...start, ...position } : start, edge.to === node.id ? { ...end, ...position } : end, edgeKindOf(edge), horizontal) }];
     });
     nodeDragRef.current = { pointerId: event.pointerId, nodeId: node.id, x: event.clientX, y: event.clientY, originX: nodePositions[node.id]?.x ?? sourceNode.x, originY: nodePositions[node.id]?.y ?? sourceNode.y, moved: false, displayOrigin: { x: node.x, y: node.y }, preview: createNodeDragPreview(event.currentTarget, node, wires) };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -446,7 +454,7 @@ const addOperation = (skill: PlannerSkillCatalog["skills"][number]) => {
       import_csv_to_postgres:{connection_sha256:"",...tableSource,...(!previousTable?{source_sha256:""}:{}),target_schema:"agent_sandbox",target_table:"",columns:[{source:"",name:"",type:"text"}],null_values:[""],key_columns:[],mode:"create"},
       export_postgres_to_csv:{target_schema:"agent_sandbox",target_table:"",target_path:tableTarget,columns:[],expected_table_sha256:"",null_token:"\\N"},
       soft_delete_postgres_rows:{target_schema:"agent_sandbox",target_table:"",expected_table_sha256:"",key_column:"",keys:[],deleted_column:"is_deleted",expected_affected_rows:1},
-      restore_postgres_rows:{target_schema:"agent_sandbox",target_table:"",expected_table_sha256:"",key_column:"",keys:[],deleted_column:"is_deleted",expected_affected_rows:1}, calculate_csv_columns:{...tableSource,target_path:tableTarget,missing_policy:"error",calculations:[{output_column:"calculated_value",expression:{kind:"binary",operator:"multiply",left:{kind:"column",name:"amount"},right:{kind:"number",value:2}}}],assumptions:[]},inspect_csv:{path:"",delimiter:",",preview_rows:5},select_csv_columns:{...tableSource,target_path:tableTarget,columns:[]},filter_csv_rows:{...tableSource,target_path:tableTarget,predicates:[{column:"",operator:"ge",value:0,value_type:"number"}],match:"all"},handle_csv_missing:{...tableSource,target_path:tableTarget,method:"fill",fill_values:{},columns:[]},join_csv:{...tableSource,target_path:tableTarget,right_path:"",right_delimiter:",",keys:[],how:"left",cardinality:"many_to_one"},aggregate_csv:{...tableSource,target_path:tableTarget,by:[],aggregations:[{column:"",function:"sum",output_column:"total"}]},export_csv:{...tableSource,target_path:tableTarget},vector_attributes_to_csv:{path:"",target_path:tableTarget}, export_snakemake_workflow: sourceReference, verify_snakemake_export: {}, turf_analysis: { operation: "distance", parameters: [] }, measure_vector_geometry: { path: "", metric: "length" }, measure_polygon_coverage: { path: "", right_path: "", region_key: "" }, measure_lines_by_region: { path: "", right_path: "", region_key: "" }, count_points_by_region: { path: "", right_path: "", region_key: "" }, inspect_vector: { path: "" }, inspect_raster: { path: "" }, convert_vector: { path: "", target_path: "" }, reproject_vector: { path: "", target_path: "", target_epsg: null }, convert_raster: { path: "", target_path: "", target_crs: "" }, load_vector_to_postgis: { path: "", target_schema: "", target_table: "" }, validate_postgis_layer: { target_schema: "", target_table: "" }, generate_report: { task_id: "" } };
+      restore_postgres_rows:{target_schema:"agent_sandbox",target_table:"",expected_table_sha256:"",key_column:"",keys:[],deleted_column:"is_deleted",expected_affected_rows:1}, calculate_csv_columns:{...tableSource,target_path:tableTarget,missing_policy:"error",calculations:[{output_column:"calculated_value",expression:{kind:"binary",operator:"multiply",left:{kind:"column",name:"amount"},right:{kind:"number",value:2}}}],assumptions:[]},inspect_csv:{path:"",delimiter:",",preview_rows:5},select_csv_columns:{...tableSource,target_path:tableTarget,columns:[]},filter_csv_rows:{...tableSource,target_path:tableTarget,predicates:[{column:"",operator:"ge",value:0,value_type:"number"}],match:"all"},handle_csv_missing:{...tableSource,target_path:tableTarget,method:"fill",fill_values:{},columns:[]},join_csv:{...tableSource,target_path:tableTarget,right_path:"",right_delimiter:",",keys:[],how:"left",cardinality:"many_to_one"},aggregate_csv:{...tableSource,target_path:tableTarget,by:[],aggregations:[{column:"",function:"sum",output_column:"total"}]},export_csv:{...tableSource,target_path:tableTarget},vector_attributes_to_csv:{path:"",target_path:tableTarget}, export_snakemake_workflow: sourceReference, verify_snakemake_export: {}, turf_analysis: { operation: "distance", parameters: [] }, measure_vector_geometry: { path: "", metric: "length" }, measure_polygon_coverage: { path: "", right_path: "", region_key: "" }, measure_lines_by_region: { path: "", right_path: "", region_key: "" }, count_points_by_region: { path: "", right_path: "", region_key: "" }, inspect_vector: { path: "" }, inspect_raster: { path: "" }, convert_vector: { path: "", target_path: "", source_epsg: null }, reproject_vector: { path: "", target_path: "", target_epsg: null }, convert_raster: { path: "", target_path: "", target_crs: "" }, load_vector_to_postgis: { path: "", target_schema: "", target_table: "" }, validate_postgis_layer: { target_schema: "", target_table: "" }, generate_report: { task_id: "" } };
     if (skill.id.startsWith("ext_")) {
       const args={...(skill.default_arguments??{}),...tableSource,target_path:tableTarget};
       if ("source_step" in args) delete (args as Record<string,unknown>).path;

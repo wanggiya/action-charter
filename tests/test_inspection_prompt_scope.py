@@ -334,3 +334,20 @@ def test_boston_managed_street_exposure_uses_focused_schema():
         "Rank the districts by both measures and explain the difference. Keep the workflow read-only."
     )
     assert schema_scope(request, available) == ["measure_lines_by_region"]
+
+
+def test_explicit_dxf_conversion_uses_vector_schemas():
+    from geoagent_harness.agents.roles.planner.prompt_scope import focus_geopackage_layer_instructions
+
+    request = (
+        'Convert data/input/test/JPII-c.dxf to data/output/jpii_c_phase2_final.gpkg '
+        'using source CRS EPSG:25830 with deterministic validation. Create a new file only. '
+        'Do not overwrite an existing file or write to a database.'
+    )
+    available = ['inspect_vector', 'convert_vector', 'inspect_csv', 'load_vector_to_postgis']
+    assert schema_scope(request, available) == available[:2]
+    assert schema_scope(request + ' Then load it into PostGIS.', available) == available
+    system = {'operation_argument_schemas': dict.fromkeys(available[:2])}
+    focus_geopackage_layer_instructions(system, dxf=True)
+    assert system['prompt_profile'] == 'dxf-conversion-focused-v1'
+    assert any('source_epsg' in rule for rule in system['mandatory_rules'])

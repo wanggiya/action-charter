@@ -402,6 +402,10 @@ def execution_failure_payload(error):
             code = 'vector_source_crs_missing'
             message = 'The selected vector layer has no source CRS. Confirm its CRS and use a copy with the correct CRS defined, then prepare a new workflow.'
             break
+        if name == 'InspectVectorError' and re.fullmatch(r'DXF inspection supports up to [0-9,]+ decoded features', text):
+            code = 'dxf_feature_limit_exceeded'
+            message = text + '. The drawing exceeds this API’s inspection limit.'
+            break
         if name == 'PostgresError':
             code, message = 'postgres_operation_rejected', text[:600]
             break

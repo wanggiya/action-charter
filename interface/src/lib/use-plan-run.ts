@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {z} from 'zod';
-import {runs, runSchema, runActive, type WorkflowRun} from './workflow-tools';
+import {runs, runSchema, workflowProgressPending, watchWorkflowRun, type WorkflowRun} from './workflow-tools';
 
 export function currentChatId(): string | null {
   try { return localStorage.getItem('actioncharter:planner-conversation:v1'); } catch { return null; }
@@ -31,19 +31,18 @@ export function usePlanRun(plan:string|undefined, draft:boolean, live:WorkflowRu
   const current=matchesPlanRun(live,plan,chat)?live:null;
   const pinned=matchesPlanRun(selection,plan,chat)?selection:null;
   const run=draft?null:pinned??(current&&(!loaded||current.started_at>=loaded.started_at)?current:loaded);
+  const observedId = !draft && (pinned || live?.run_id !== run?.run_id) &&
+    workflowProgressPending(run) ? run?.run_id : undefined;
+  const observingPinned = Boolean(pinned);
   useEffect(()=>{
-    if(!run||draft||(!pinned&&live?.run_id===run.run_id)||(!runActive(run)&&!['queued','running'].includes(run.critic_review?.status??'')))return;
-    let active=true;
-    const timer=window.setTimeout(()=>{
-      void runs({action:'read',run_id:run.run_id}).then(value=>{
-        const next=runSchema.parse(value);
-        if(!active||!matchesPlanRun(next,plan,chat)||next.run_id!==run.run_id)return;
-        if(pinned)setSelection(previous=>previous?.run_id===next.run_id?next:previous);
-        else setState(previous=>previous.scope===scope?{scope,run:next,status:''}:previous);
-      }).catch(()=>{if(active)setState(previous=>previous.scope===scope?{...previous,status:'Assessment status unavailable. The graph shows the last recorded state; refresh results to reconnect.'}:previous);});
-    },700);
-    return()=>{active=false;window.clearTimeout(timer);};
-  },[run,scope,draft,live?.run_id,Boolean(pinned)]);
+    if (!observedId) return;
+    return watchWorkflowRun(observedId, next => {
+      if (!matchesPlanRun(next,plan,chat)) return false;
+      if (observingPinned) setSelection(previous=>previous?.run_id===next.run_id?next:previous);
+      else setState(previous=>previous.scope===scope?{scope,run:next,status:''}:previous);
+      return workflowProgressPending(next);
+    }, () => setState(previous=>previous.scope===scope?{...previous,status:'Assessment status unavailable. The graph shows the last recorded state; refresh results to reconnect.'}:previous));
+  }, [observedId, scope, plan, chat, observingPinned]);
   return {run,status:state.scope===scope?state.status:'Loading recorded execution…',
     refresh:()=>setRevision(value=>value+1),
     select:(value:WorkflowRun|null)=>setSelection(value&&matchesPlanRun(value,plan,chat)?value:null)};

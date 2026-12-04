@@ -55,7 +55,7 @@ Purpose: "file in → usable, governed tables out".
 | E2 | **CAD: DXF and DWG** (new) | DWG → DXF conversion → read layers → **georeference** → normalise → load | As E1, plus layer/block mapping recorded and CRS confirmed |
 | E3 | Health CSV (H data) | Validate → codebook decode → clean → create-only load → join geography by FIPS | Typed columns, keys, Data Card, suppression rules attached |
 
-E2 specifics (not implemented today; no DWG/DXF code exists in `src/`):
+E2 specifics:
 - GDAL here has a DXF driver (read/write) and a CAD driver (limited DWG versions). Full
   DWG needs a converter: **LibreDWG** (GPL — run as a separate external program, do not
   link) or **ODA File Converter** (free but proprietary — user installs it; not bundled).
@@ -65,6 +65,99 @@ E2 specifics (not implemented today; no DWG/DXF code exists in `src/`):
   confirms the result lies in the expected area.
 - Explode blocks, linearise arcs with recorded tolerance, closed polylines → polygons,
   keep layer name and handle as columns, keep text as a separate point table.
+
+#### Real survey DXF reference for P2-E2
+
+The Provincial Council of Gipuzkoa publishes [5 × 5 km topographic and 3D elevation
+tiles](https://b5m.gipuzkoa.eus/web5000/en/file-downloads) in ETRS89 / UTM zone 30N
+(EPSG:25830). Download the matching JPII drawings from its [DXF index](https://b5m.gipuzkoa.eus/dxfs/).
+The publisher refreshes the archives, so use the checksums to identify the versions
+tested on 2026-12-01.
+
+| Archive | Verified baseline | Archive SHA-256 |
+|---|---|---|
+| [JPII-c.zip](https://b5m.gipuzkoa.eus/dxfs/JPII-c.zip) | 20.7 MB DXF, 2,756 lines, 33 distinct CAD layer names | `e3fb4f0a3f5f5b18d80ebbfb65fd2859ffa654894eabb98a2b896712eb4901bd` |
+| [JPII-alt3D.zip](https://b5m.gipuzkoa.eus/dxfs/JPII-alt3D.zip) | 17.9 MB DXF, 838 lines and 345 points. Converted line-start Z values span 370–1,105 m. | `b54884744c33a5f9ea78125cfe991ce60f182752f945010fb8d33e59db04fa71` |
+
+GDAL 3.8.4 reported an unknown source CRS for both drawings. Converting each
+extracted DXF in a temporary directory with
+`ogr2ogr -a_srs EPSG:25830 output.gpkg input.dxf` assigned the documented CRS
+without reprojecting the coordinates. Both outputs retained the source feature
+count and extent of (535000, 4755000) to (540000, 4760000). ActionCharter's
+vector inspector reports the expected counts and extent directly from both
+raw DXFs, with CRS unknown and 33 and 514 distinct CAD layer names,
+respectively. It also independently reports EPSG:25830 for both reference
+GeoPackages.
+
+For native read-only inspection, extract a drawing under `data/input` and
+submit `Inspect JPII-c.dxf. Return feature count, CAD layer names and CRS. No writes.`
+Review the proposed inspection and click Execute. Open Results → Overview →
+CAD layers. The CLI equivalent is
+`geoagent inspect-vector data/input/JPII-c.dxf --pretty`.
+This slice permits DXF inspection through reviewed Execute, with a 32 MiB
+file limit, a 50,000 decoded feature limit and a bounded list of up to 50 layer
+names. Native DXF conversion to a new GeoPackage is available with an explicit
+source EPSG. CAD block handling, additional parcel coverage and the PostGIS
+journey remain P2-E2 work.
+The topographic tile also passed a disposable Studio browser run through
+Planner, Execute and the Results Overview.
+
+The workflow Report and its exports include recorded CAD inspection facts.
+New inspections of the two reference drawings can also record the
+publisher's EPSG:25830 recommendation. The reader checks the extracted
+DXF's SHA-256 against the known downloads, compares the native extent with
+the reference tile and projects that extent to WGS84 as a plausibility check.
+For either reference tile, execute a fresh inspection and open Map to see a
+bounded, simplified line sample in the local coordinate grid. Choose
+**Confirm EPSG:25830 for display** to enable the optional OpenStreetMap
+basemap. The display choice is stored in this browser and keyed by the
+drawing's SHA-256. It does not change the source, recorded CRS or any output
+authority. Other DXFs need their own source evidence and preview support.
+If a saved run has the CRS recommendation but lacks geometry, choose
+**Load verified drawing** in Map. This checks the current file against the
+run's recorded digest and prepares the preview without rerunning the workflow.
+
+To convert the topographic drawing in Studio, send
+`Convert data/input/test/JPII-c.dxf to data/output/jpii_c.gpkg using source CRS EPSG:25830 with deterministic validation.`
+Use **Allow writes**, review the source EPSG and output, then **Authorize** and
+**Execute**. Use a new output filename. Approved recipe execution uses the
+same typed `source_epsg` argument. Display confirmation in Map is a separate browser
+preference. The conversion assigns the CRS without reprojection, checks the
+temporary artifact before publication, and verifies the published output in
+the workflow. To view a saved conversion, choose **Results → Map**. Studio
+automatically checks the saved output digest before and after preparing
+a bounded line preview. The reader uses the verified GeoPackage CRS and
+transforms the display geometry to Web Mercator for the optional basemap.
+Both official tiles passed comparison of counts, extents, complete
+coordinate values (including Z), and CAD attributes. These tiles exercise line and
+point import. Parcel boundaries and CAD block handling still need dedicated
+coverage. The Czech surveying and cadastre office's
+[cadastral DXF catalog](https://atom.cuzk.gov.cz/KM-KU-DXF/KM-KU-DXF.xml) is a
+source for the parcel case.
+
+#### Malá Strana cadastral DXF acceptance
+
+The [official dataset feed](https://atom.cuzk.cz/KM-KU-DXF/datasetFeeds/CZ-00025712-CUZK_KM-KU-DXF_727091.xml)
+links to [727091.zip](https://services.cuzk.gov.cz/dxf/ku/727091.zip).
+The tested drawing was 3,235,536 bytes with SHA-256
+`f978d42031e8c7fddabe61d76961e38fc9f75b68a3073642d3c6b8c50283d8ab`.
+ActionCharter reported 21,817 decoded features across 39 CAD layers. GDAL
+decoded 19,153 lines, 1,156 multilines, 1,507 points and one multipoint.
+The raw DXF contains 18 BLOCK and 2,019 INSERT records. The decoded
+layers contain no polygons. Converting to a new GeoPackage with source
+EPSG:5514 passed all 11 coordinate and attribute checks, and the transformed
+extent falls in Prague (approximately 14.3915–14.4174°E, 50.0784–50.0940°N).
+Block definitions and insertion semantics still need separate verification.
+The saved GeoPackage map uses EPSG:5514 from the output and shows a bounded
+line preview near Malá Strana without a workflow rerun. Parcel polygon
+construction and topology checks remain open.
+
+Disposable PostGIS loaded all 21,817 decoded features at SRID 5514. The
+single-table workflow failed the two geometry-type checks because the source
+has four decoded types. A temporary split by exact geometry type passed
+governed validation for all four tables. Independent SQL confirmed their
+counts, SRID and extents against the respective inputs. The fixture was
+removed. This verifies the split handoff. Studio does not automate the split.
 
 ### PA — Policy analysis demo (public showcase)
 

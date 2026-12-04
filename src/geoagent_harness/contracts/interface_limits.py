@@ -25,5 +25,5 @@ MAX_INTERFACE_CRITIC_EVIDENCE = 200
 
 INTERFACE_DATA_EXTENSIONS = {
     ".csv", ".geojson", ".gpkg", ".json", ".kml", ".parquet",
-    ".shp", ".tif", ".tiff", ".tsv", ".xlsx", ".jsonl", ".ndjson",
+    ".shp", ".tif", ".tiff", ".tsv", ".xlsx", ".jsonl", ".ndjson", ".dxf",
 }

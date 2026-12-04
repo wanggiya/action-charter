@@ -292,6 +292,7 @@ def _dispatch_recipe_step(
                     arguments.target_path
                 ),
                 settings=settings,
+                source_epsg=arguments.source_epsg,
                 source_layer=(
                     arguments.source_layer
                 ),

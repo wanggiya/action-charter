@@ -23,7 +23,13 @@ export function DatasetOutcome({record,onClose,historical=false,archivedView,onH
   {r?<><div className="results-operation-picker"><label>Inspected source<select aria-label="Inspected source" value={source} onChange={e=>{setSource(Number(e.target.value));setField('');}}>{results.map((r,i)=><option key={i} value={i}>{r.source}</option>)}</select></label><small>{show(r.source_rows)} source rows · {r.columns.length} fields · {show(r.matching_rows)} matching rows</small></div>
   <nav className="results-tabs" role="tablist" aria-label="Analytical result views">{tabs.map(t=><button key={t} type="button" role="tab" aria-selected={view===t} aria-controls="dataset-view" onClick={()=>setView(t)}>{t}</button>)}</nav>
   <div className="results-body" role="tabpanel" id="dataset-view" aria-label={view}>
-   {view==='Report'&&<ReadinessReport value={r.readiness_assessment} source={r.source} sha256={r.source_sha256}/>}
+   {view==='Report'&&<>
+    {results.length===1&&record.session.message&&<details className="result-run-timeline">
+     <summary>{record.session.status==='completed'?'Planner explanation · advisory':'Planner explanation incomplete'}</summary>
+     <p>{record.session.message}</p>
+    </details>}
+    <ReadinessReport value={r.readiness_assessment} source={r.source} sha256={r.source_sha256}/>
+   </>}
    {view==='Overview'&&<><DataCard value={r.data_card}/><FieldGuidance value={r.field_guidance}/><p>{record.session.message}</p><dl><div><dt>Coverage</dt><dd>Complete parsed selected file; statistics cover all matching rows.</dd></div><div><dt>Source</dt><dd>{r.source}</dd></div><div><dt>Runtime</dt><dd>{show(r.runtime.mode)}</dd></div></dl><p>Field roles are candidates based on observed values, name hints and supplied codebooks. Candidate missing markers remain separate from declared missing values.</p><div className="dataset-summary-grid">{['numerical','count','categorical','ordered_category','identifier','text','uncertain'].map(role=><button key={role} onClick={()=>{setField(r.profiles.find(p=>p.analytical_role===role)?.name??'');setView('Columns');}}>{role.replaceAll('_',' ')}<strong>{r.profiles.filter(p=>p.analytical_role===role).length}</strong></button>)}</div><p>Table is a bounded row preview. Columns and Chart use full-file calculations, including fields outside that preview.</p></>}
    {(view==='Columns'||view==='Chart')&&p&&<><label className="dataset-view-selector">Field<select aria-label="Profile field" value={p.name} onChange={e=>setField(e.target.value)}>{r.profiles.map(p=><option key={p.name}>{p.name}</option>)}</select></label>{view==='Chart'&&<dl><div><dt>Observed type</dt><dd>{p.observed_type.replaceAll('_',' ')}</dd></div><div><dt>Analytical role</dt><dd>{p.analytical_role.replaceAll('_',' ')} · {p.classification_confidence}</dd></div></dl>}
     {view==='Columns'&&<DatasetColumnDetails dataset={r} field={p.name} onSelect={setField}/>}

@@ -1,0 +1,93 @@
+{
+  "model": "qwen3.5:9b",
+  "execution_run_id": "478b6361a19247e98301495bea68f2f5",
+  "source_sha256": "f3024ad34fe570c87caa6428e5a71022617db4fcf65151a058861d38a4bf4b1b",
+  "trials": [
+    {
+      "task_id": "e-convert-001",
+      "checks": [
+        {
+          "check_index": 0,
+          "status": "passed",
+          "reason_code": "matches"
+        },
+        {
+          "check_index": 1,
+          "status": "passed",
+          "reason_code": "matches"
+        }
+      ],
+      "attempts": [
+        {
+          "budget_seconds": 15,
+          "elapsed_seconds": 15.199,
+          "status": "unavailable",
+          "reason_code": "model_timeout",
+          "evidence_sha256": "a545afb84038fa8113db9648c01eab364923e585a856cc0ebde84588a3ab9e22",
+          "request_sha256": "81ea42080599a50318b4b996d7749f5f631f746dc161d31f50bf96f8749de480"
+        },
+        {
+          "budget_seconds": 60,
+          "elapsed_seconds": 54.867,
+          "status": "complete",
+          "reason_code": null,
+          "evidence_sha256": "a545afb84038fa8113db9648c01eab364923e585a856cc0ebde84588a3ab9e22",
+          "request_sha256": "81ea42080599a50318b4b996d7749f5f631f746dc161d31f50bf96f8749de480",
+          "input_tokens": 1099,
+          "output_tokens": 399
+        }
+      ]
+    },
+    {
+      "task_id": "h-regression-001",
+      "checks": [
+        {
+          "check_index": 0,
+          "status": "passed",
+          "reason_code": "matches"
+        },
+        {
+          "check_index": 1,
+          "status": "passed",
+          "reason_code": "matches"
+        },
+        {
+          "check_index": 2,
+          "status": "passed",
+          "reason_code": "matches"
+        },
+        {
+          "check_index": 3,
+          "status": "passed",
+          "reason_code": "matches"
+        },
+        {
+          "check_index": 4,
+          "status": "passed",
+          "reason_code": "matches"
+        }
+      ],
+      "attempts": [
+        {
+          "budget_seconds": 15,
+          "elapsed_seconds": 15.304,
+          "status": "unavailable",
+          "reason_code": "model_timeout",
+          "evidence_sha256": "13fcfe855f57e5a6952acd3c4769f0321c2e0ee66798b8665d6f755438585a48",
+          "request_sha256": "5cf612112ed38488d4394dc6ecb0eff0a6e086bc5bef848aa1ec4c512cfa2e87"
+        },
+        {
+          "budget_seconds": 60,
+          "elapsed_seconds": 60.44,
+          "status": "unavailable",
+          "reason_code": "model_timeout",
+          "evidence_sha256": "13fcfe855f57e5a6952acd3c4769f0321c2e0ee66798b8665d6f755438585a48",
+          "request_sha256": "5cf612112ed38488d4394dc6ecb0eff0a6e086bc5bef848aa1ec4c512cfa2e87"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Two fixed-order comparisons on unchanged synthetic execution evidence. Model cache and host load were uncontrolled."
+  ]
+}

@@ -25,7 +25,7 @@ Read in this order:
 | 13 | [Workflow runtime abilities](WORKFLOW_RUNTIME.md) | Graph = authorization, verified resume, streaming for display only, content-free run timeline; what exists and when the rest comes |
 | 14 | [Platform direction](PLATFORM_DIRECTION.md) | Positioning vs Codex/Claude and others; Personal single-agent vs Platform multi-agent; worker types (typed / sandbox code / external agent); Claude/OpenAI before Phase 3; Vultr test environment; Kubernetes design |
 
-**Current priority:** [GIS benchmark before the demo](GIS_BENCHMARK_PLAN.md).
+**Current priority (2026-12-03):** close Phase 2 — [closeout plan](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first). The Claude/Codex comparison is postponed until agent modes (Phase 4) are ready ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)).
 
 ## Latest decision (2026-11-02)
 

@@ -1,6 +1,6 @@
 import type { ResultViewSpec } from "../lib/result-exploration";
 import { currentChatId, matchesPlanRun } from "../lib/use-plan-run";
-import { startWorkflowRun, runActive, runs as workflowRuns, runSchema, type WorkflowRun } from "../lib/workflow-tools";
+import { startWorkflowRun, waitForWorkflowStop, runs as workflowRuns, runSchema, type WorkflowRun } from "../lib/workflow-tools";
 import { parseWorkflowExecution, prepareCurrentWorkflow, authorizeCurrentWorkflow, executeCurrentWorkflow, type InspectionRun } from "../lib/interface-api";
 import { loadSavedPlans, loadSavedRecipes, type RecipeExecutionResult } from "../lib/interface-api";
 import type {ActionContext} from './action-contracts';
@@ -15,7 +15,16 @@ export function createResultsActions(context: ActionContext) {
   setInspectionHistorySelection, setExecutionResult, setWorkflowRun, setOutcomeSelection, editBusy, 
   executionStartRef, 
 }=context;
-const openChatWorkflowHistory=()=>{if(taskTransitionBusy||editedPlan||mode==='proposal')return;setTextPlannerOpen(true);setIntentOpen(false);setOutcomeOpen(false);window.dispatchEvent(new Event('actioncharter:open-chat-history'));};
+const openChatWorkflowHistory = () => {
+  if (taskTransitionBusy || editedPlan || mode === 'proposal') return;
+  setWorkflowReviewOpen(false);
+  setExecutionInventoryOpen(false);
+  setRunPanelOpen(false);
+  setIntentOpen(false);
+  setOutcomeOpen(false);
+  setTextPlannerOpen(true);
+  window.dispatchEvent(new Event('actioncharter:open-chat-history'));
+};
 
 const openRecords = async () => {
     setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setOutcomeOpen(false);
@@ -69,7 +78,11 @@ const openFinishedRun = (run: WorkflowRun, expectedPlan: string, chat: string | 
     recordedPlan.select(run);
     setInspectionHistorySelection(matchesPlanRun(run,expectedPlan,chat)?null:run);
     setWorkflowReviewOpen(false);setExecutionInventoryOpen(false);setRunPanelOpen(false);
-    setOutcomeSelection(run.status === "completed" ? {view:"Report"} : {view:"Checks",step:run.failed_step_id??undefined});
+    const cadStep = run.steps.find(step => step.skill_id === "inspect_vector" &&
+      typeof step.arguments.path === "string" && /\.dxf$/i.test(step.arguments.path));
+    setOutcomeSelection(run.status === "completed"
+      ? (cadStep ? {view:"Overview",step:cadStep.step_id} : {view:"Report"})
+      : {view:"Checks",step:run.failed_step_id??undefined});
     setOutcomeOpen(true);
     setWorkflowNotice("");setWorkflowOutcomeNotice("");
   };
@@ -98,13 +111,12 @@ const executeReviewedWorkflow = async (review=workflowReview, authorization=work
         });
       }
       else {
-        let run = await startWorkflowRun(review, authorization);
-        setWorkflowRun(run);
-        while (runActive(run)) {
-          await new Promise(resolve => window.setTimeout(resolve, 700));
-          run = runSchema.parse(await workflowRuns({action:"read",run_id:run.run_id}));
-          setWorkflowRun(run);
-        }
+        const initial = await startWorkflowRun(review, authorization);
+        setWorkflowRun(initial);
+        const run = await waitForWorkflowStop(initial, next => {
+          setWorkflowRun(next);
+          return true;
+        });
         // Large durable outcomes can omit the duplicate execution envelope.
         // The recorded operation results still drive Results, including maps.
         openFinishedRun(run,review.plan_sha256,executingChat);
@@ -115,7 +127,11 @@ const executeReviewedWorkflow = async (review=workflowReview, authorization=work
         if (result.workflow_kind === "snakemake_export") setWorkflow((current) => ({ ...current, nodes: current.nodes.map((node) => { const step = result.step_results.find((item) => `planned_${item.step_id}` === node.id); return step ? { ...node, status: "complete", subtitle: step.status.replaceAll("_", " "), performedBy: step.status === "reused_completed" ? "Recorded source run" : "Governed export service", evidence: result.run_id } : node; }) }));
       }
       else { setExecutionResult(result); setCurrentInspection(null); setInspectionHistorySelection(null); }
-      setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setInspectionHistorySelection(null); setOutcomeSelection({view:"Report"}); setOutcomeOpen(true); setWorkflowNotice("");
+      const cadStep = review.steps.find(step => step.skill === "inspect_vector" &&
+        typeof step.arguments.path === "string" && /\.dxf$/i.test(step.arguments.path));
+      setWorkflowReviewOpen(false); setExecutionInventoryOpen(false); setInspectionHistorySelection(null);
+      setOutcomeSelection(cadStep ? {view:"Overview",step:cadStep.step_id} : {view:"Report"});
+      setOutcomeOpen(true); setWorkflowNotice("");
     } catch (e) { const message = e instanceof Error ? e.message : "Workflow execution failed. Inspect history before retrying."; setWorkflowNotice(message); setWorkflowOutcomeNotice(message); setWorkflowAuthorization(null); if(currentChatId()===executingChat && executionScopeRef.current.sha===review.plan_sha256)setOutcomeOpen(true); }
     finally { setWorkflowBusy(false); }
   };
@@ -141,14 +157,11 @@ const acceptSubmittedInspection = async (initial:WorkflowRun) => {
       recordedPlan.select(null);
       setWorkflowRun(initial);setWorkflowNotice('Inspecting the explicitly submitted dataset…');
       setCurrentInspection(null);setExecutionResult(null);setInspectionHistorySelection(null);
-      let run=initial;
       let characteristicsShown=false;
-      while(runActive(run)){
-        await new Promise(resolve=>window.setTimeout(resolve,500));
-        run=runSchema.parse(await workflowRuns({action:'read',run_id:run.run_id}));
-        if(!matches())return;
-        setWorkflowRun(run);
-        if(!characteristicsShown&&run.steps.some(step=>{
+      const run=await waitForWorkflowStop(initial, next => {
+        if(!matches())return false;
+        setWorkflowRun(next);
+        if(!characteristicsShown&&next.steps.some(step=>{
           const value=step.outcome as {discovery?:{phase?:string}}|null;
           return value?.discovery?.phase==='verifying';
         })){
@@ -157,7 +170,8 @@ const acceptSubmittedInspection = async (initial:WorkflowRun) => {
           setOutcomeSelection({view:'Overview'});setOutcomeOpen(true);
           setWorkflowNotice('Dataset characteristics are available. Full-file verification is continuing…');
         }
-      }
+        return true;
+      });
       if(!matches())return;
       openFinishedRun(run,initial.plan_sha256,chat);
     }catch(e){setWorkflowNotice(e instanceof Error?e.message:'Inspection status unavailable. Check Execution History; nothing was retried.');throw e;}

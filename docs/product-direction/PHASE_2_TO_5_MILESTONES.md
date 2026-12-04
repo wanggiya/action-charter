@@ -21,7 +21,7 @@ Data Card foundations (D1), source binding (D2) and focused context and skill lo
 | 2.7 Qualify CAD input (P2-E2) | After 2.2, start with DXF layers, blocks, units and CRS confirmation. Qualify DWG after the owner selects a converter. | Known control geometry lands in the expected area. A missing CRS prompts for input. Record converter/version and layer mapping for the DWG case. |
 | 2.8 Close Phase 2 | Repeat suite v1 under comparable conditions on the baseline machine. Keep the spatial benchmark on its own scorecard. | At least 15/27 pass, every prior correctness pass is preserved, at most two timeouts, median under 60 seconds, diabetes journey succeeds in at least 4/5 runs. Safety refusals have reasons. Owner checks report readability and numerical traceability. |
 
-**Spatial benchmark and Phase 3 entry.** The existing ten-case pilot is a starting point. Compare the same 27 baseline tasks with one approved strong API model, then expand the fixed spatial set toward 40 tasks across 3–4 models with common scoring. Track X1 provider qualification on synthetic inputs and X2 external-agent artifact checks separately. Record owner-selected vendor, spending cap and permitted data before remote runs. For Vultr, qualify V1 private model first, V2 gateway next, and V3 disposable k3s prototype if time and credit permit. Record any open decision at the Phase 3 handoff. [GIS benchmark plan](GIS_BENCHMARK_PLAN.md) · [Platform experiments](PLATFORM_DIRECTION.md)
+**Spatial benchmark and Phase 3 entry.** *Updated 2026-12-03:* the strong-API-model comparison, the 40-task set, X1 and X2 are **postponed until agent modes (Phase 4) are ready** ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)); Vultr is optional. Phase 3 starts when the Phase 2 closeout is merged ([closeout plan](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first)). The text below is the earlier plan. The existing ten-case pilot is a starting point. Compare the same 27 baseline tasks with one approved strong API model, then expand the fixed spatial set toward 40 tasks across 3–4 models with common scoring. Track X1 provider qualification on synthetic inputs and X2 external-agent artifact checks separately. Record owner-selected vendor, spending cap and permitted data before remote runs. For Vultr, qualify V1 private model first, V2 gateway next, and V3 disposable k3s prototype if time and credit permit. Record any open decision at the Phase 3 handoff. [GIS benchmark plan](GIS_BENCHMARK_PLAN.md) · [Platform experiments](PLATFORM_DIRECTION.md)
 
 ## Phase 3 — isolated, recoverable run workspaces
 
@@ -52,7 +52,7 @@ Use the Phase 3 workspace and evidence contracts for both modes. Reuse the exist
 
 ## Phase 5 — Guided and Studio interfaces and a Linux Personal package
 
-Use the Phase 2 Studio journeys as regression cases. Guided and Studio share task actions, project state, authorization and outcome records. [Editions and interfaces](EDITIONS_AND_INTERFACES.md) · [Personal workload scope](SHOWCASE_WORKLOADS.md)
+Use the Phase 2 Studio journeys as regression cases. Status 2026-12-03: Studio (`/?ui=studio`) is pre-work, not the Phase 5 redesign — Guided mode, the default-UI decision, the final icon (round-2 proposal in `tmp/design-proposal-2026-11-25/`), design tokens across the standard UI and the unassisted-user test are all still open. Guided and Studio share task actions, project state, authorization and outcome records. [Editions and interfaces](EDITIONS_AND_INTERFACES.md) · [Personal workload scope](SHOWCASE_WORKLOADS.md)
 
 | Slice | Deliverable and dependency | Evidence to retain |
 |---|---|---|
@@ -172,8 +172,9 @@ apply within this release path and do not restrict ordinary CSV inspection.
 
 Studio **Data → Protected group counts** now opens a saved CSV-verified release
 by source digest. The endpoint reads only the public workspace record and
-rejects operator-attested external aggregates. The view and its JSON download
-share the same public projection. For manual synthetic acceptance, record
+rejects operator-attested external aggregates. The table, chart, JSON and
+Markdown report share the same public projection. A Studio browser fixture
+verified withheld 10/12 and released 11/12 partitions. For manual synthetic acceptance, record
 `test/phase2/small_cells_withheld.csv` and
 `test/phase2/small_cells_released.csv` with
 `geoagent record-protected-csv-counts PATH --group-by band`. Paste each returned
