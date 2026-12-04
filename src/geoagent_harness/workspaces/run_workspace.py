@@ -1,18 +1,21 @@
 """Trusted storage for run workspaces. This module does not launch workers."""
 from contextlib import ExitStack, contextmanager, nullcontext
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import fcntl
 from hashlib import sha256
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 from tempfile import TemporaryDirectory
 from time import monotonic
 from uuid import uuid4
 
 from geoagent_harness.contracts.paths import relative_path
-from geoagent_harness.contracts.run_workspace import InputSnapshot, MAX_INPUTS, RunEvent, RunManifest
+from geoagent_harness.contracts.run_workspace import (
+    InputSnapshot, MAX_INPUTS, RejectedScratch, RunEvent, RunManifest,
+)
 from geoagent_harness.data.discovery.csv import identity
 from geoagent_harness.data.discovery.source import _parent
 from geoagent_harness.platform.storage.files import FileJsonRecords
@@ -21,6 +24,7 @@ from geoagent_harness.platform.storage.protected_sources import COLLECTION, path
 from geoagent_harness.platform.workspace import runtime_store_path
 
 MANIFEST_LIMIT = 512 * 1024
+RETENTION_RECORD_LIMIT = 4096
 
 
 class RunWorkspaceError(ValueError):
@@ -77,13 +81,28 @@ def _snapshot(project, path, directory, remaining_bytes, deadline):
     return InputSnapshot(source_path=path, sha256=digest.hexdigest(), size_bytes=size)
 
 
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+def _check_rejected_binding(receipt, run_id, step_id, target):
+    if (receipt.run_id != run_id or receipt.step_id != step_id
+            or not stat.S_ISDIR(target.st_mode)
+            or (receipt.device, receipt.inode) != (target.st_dev, target.st_ino)):
+        raise RunWorkspaceError('Rejected scratch identity changed')
+
+
 class RunWorkspaceStore:
     """Allocate and publish one complete workspace under a per-project quota."""
 
-    def __init__(self, project_root: Path, *, max_runs=128, max_snapshot_bytes=512 * 1024**2):
+    def __init__(self, project_root: Path, *, max_runs=128, max_snapshot_bytes=512 * 1024**2,
+                 rejected_retention_days=7):
         if (type(max_runs) is not int or not 0 < max_runs <= 1024
                 or type(max_snapshot_bytes) is not int or not 0 < max_snapshot_bytes <= 1024**3):
             raise RunWorkspaceError('Invalid run workspace quota')
+        if type(rejected_retention_days) is not int or rejected_retention_days < 1:
+            raise RunWorkspaceError('Invalid rejected scratch retention')
+        self.rejected_retention = timedelta(days=rejected_retention_days)
         self.project = project_root.resolve(strict=True)
         self.directory = runtime_store_path(self.project, 'workflow-state', 'runs')
         self.max_runs = max_runs
@@ -97,6 +116,59 @@ class RunWorkspaceStore:
         if manifest.run_id != run_id:
             raise RunWorkspaceError('Manifest belongs to a different run')
         return manifest
+
+    @contextmanager
+    def _step_storage(self, run_id: str, step_id: str):
+        if not isinstance(step_id, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}', step_id):
+            raise RunWorkspaceError('Invalid step ID')
+        self.load(run_id)
+        workspace = self.directory / run_id
+        with _exclusive(workspace):
+            fd = os.open(workspace / 'process', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                yield fd, FileJsonRecords(workspace / 'retention', max_bytes=RETENTION_RECORD_LIMIT,
+                                          immutable=True)
+            finally:
+                os.close(fd)
+
+    def record_rejected_scratch(self, run_id: str, step_id: str) -> RejectedScratch:
+        """Record retention only after the trusted runtime confirms the worker stopped."""
+        with self._step_storage(run_id, step_id) as (process, records):
+            target = os.stat(step_id, dir_fd=process, follow_symlinks=False)
+            if not stat.S_ISDIR(target.st_mode):
+                raise RunWorkspaceError('Rejected scratch must be a private step directory')
+            name = f'{step_id}.json'
+            try:
+                receipt = RejectedScratch.model_validate(records.read(name))
+            except FileNotFoundError:
+                now = _utcnow()
+                receipt = RejectedScratch(run_id=run_id, step_id=step_id, rejected_at=now,
+                                          purge_after=now + self.rejected_retention,
+                                          device=target.st_dev, inode=target.st_ino)
+                records.create(name, receipt.model_dump_json())
+                return receipt
+            _check_rejected_binding(receipt, run_id, step_id, target)
+            return receipt
+
+    def purge_expired_scratch(self, run_id: str, step_id: str) -> bool:
+        """Remove one expired rejected step, preserving every other run area."""
+        with self._step_storage(run_id, step_id) as (process, records):
+            try:
+                receipt = RejectedScratch.model_validate(records.read(f'{step_id}.json'))
+            except FileNotFoundError:
+                return False
+            if receipt.purge_after > _utcnow():
+                return False
+            try:
+                target = os.stat(step_id, dir_fd=process, follow_symlinks=False)
+            except FileNotFoundError:
+                return False
+            _check_rejected_binding(receipt, run_id, step_id, target)
+            if not shutil.rmtree.avoids_symlink_attacks:
+                raise RunWorkspaceError('Safe scratch cleanup is unavailable on this host')
+            shutil.rmtree(step_id, dir_fd=process)
+            os.fsync(process)
+            return True
 
     def create(self, input_paths: list[str]) -> RunManifest:
         if not isinstance(input_paths, list) or len(input_paths) > MAX_INPUTS:

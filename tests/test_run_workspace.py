@@ -118,3 +118,57 @@ def test_protection_registered_during_staging_blocks_publication(project, monkey
     with pytest.raises(RunWorkspaceError, match='Protected CSV'):
         store.create(['fixture.csv'])
     assert not list(store.directory.iterdir())
+
+
+def test_rejected_scratch_retention_is_scoped_and_idempotent(project, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from geoagent_harness.workspaces import run_workspace
+
+    root, _ = project
+    store = RunWorkspaceStore(root)
+    manifest = store.create(['fixture.csv'])
+    workspace = store.directory / manifest.run_id
+    rejected = workspace / 'process' / 'rejected'
+    active = workspace / 'process' / 'active'
+    rejected.mkdir()
+    active.mkdir()
+    (rejected / 'candidate.csv').write_text('rejected')
+    outcome = workspace / 'outcomes' / 'verified.csv'
+    outcome.write_text('retained')
+    start = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    monkeypatch.setattr(run_workspace, '_utcnow', lambda: start)
+    receipt = store.record_rejected_scratch(manifest.run_id, 'rejected')
+    assert receipt.purge_after == start + timedelta(days=7)
+    monkeypatch.setattr(run_workspace, '_utcnow', lambda: start + timedelta(days=6))
+    assert store.record_rejected_scratch(manifest.run_id, 'rejected') == receipt
+    assert not store.purge_expired_scratch(manifest.run_id, 'rejected')
+    monkeypatch.setattr(run_workspace, '_utcnow', lambda: receipt.purge_after)
+    reopened = RunWorkspaceStore(root)
+    assert not reopened.purge_expired_scratch(manifest.run_id, 'active')
+    assert reopened.purge_expired_scratch(manifest.run_id, 'rejected')
+    assert not reopened.purge_expired_scratch(manifest.run_id, 'rejected')
+    assert active.is_dir() and outcome.read_text() == 'retained'
+    snapshot = manifest.events[1].snapshot
+    assert (workspace / 'inputs' / snapshot.filename).is_file()
+    assert store.load(manifest.run_id) == manifest
+    assert (workspace / 'retention' / 'rejected.json').is_file()
+
+
+def test_rejected_scratch_cleanup_refuses_replaced_directory(project, monkeypatch):
+    from geoagent_harness.workspaces import run_workspace
+
+    root, _ = project
+    store = RunWorkspaceStore(root, rejected_retention_days=1)
+    manifest = store.create([])
+    location = store.directory / manifest.run_id / 'process' / 'step_1'
+    location.mkdir()
+    receipt = store.record_rejected_scratch(manifest.run_id, 'step_1')
+    location.rename(location.with_name('quarantined'))
+    location.mkdir()
+    (location / 'active').write_text('keep')
+    monkeypatch.setattr(run_workspace, '_utcnow', lambda: receipt.purge_after)
+    with pytest.raises(RunWorkspaceError, match='identity changed'):
+        store.purge_expired_scratch(manifest.run_id, 'step_1')
+    assert (location / 'active').read_text() == 'keep'
+    with pytest.raises(RunWorkspaceError, match='Invalid step ID'):
+        store.purge_expired_scratch(manifest.run_id, '../step_1')

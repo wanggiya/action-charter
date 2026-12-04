@@ -82,6 +82,14 @@ recheck policy before exposing a staged file. The store stages declared
 individual files, so multipart GIS packages require explicit member binding.
 
 The store has no model-facing or public execution entry point. Worker mounts,
-process/output disk limits, verified promotion and retention cleanup require
-the subsequent runtime and artifact lifecycle. Separate directory paths and
-file modes alone provide no cross-worker isolation guarantee.
+process/output disk limits and verified promotion require the subsequent
+runtime and artifact lifecycle. Separate directory paths and file modes
+alone provide no cross-worker isolation guarantee.
+
+The trusted runtime can record a rejected step after its worker stops. The
+receipt binds the step directory identity and a seven-day default retention
+deadline. Explicit cleanup removes only an expired rejected step directory
+and retains its receipt, manifest, snapshots and outcomes. Cleanup refuses
+a replaced path and is safe to repeat. Automatic invocation and worker-stop
+confirmation remain integration work. A runtime retry must never reuse a
+rejected step directory.

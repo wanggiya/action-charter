@@ -8,6 +8,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from geoagent_harness.contracts.paths import relative_path
 
 RunId = Annotated[str, Field(pattern=r'^[a-f0-9]{32}$')]
+StepId = Annotated[str, Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$')]
 Digest = Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
 MAX_INPUTS = 64
 
@@ -77,3 +78,19 @@ class RunManifest(BaseModel):
     @property
     def input_bytes(self) -> int:
         return sum(record.snapshot.size_bytes for record in self.events if record.snapshot is not None)
+
+class RejectedScratch(BaseModel):
+    """A stopped step's process directory may be removed after this deadline."""
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    run_id: RunId
+    step_id: StepId
+    rejected_at: AwareDatetime
+    purge_after: AwareDatetime
+    device: Annotated[int, Field(ge=0, strict=True)]
+    inode: Annotated[int, Field(gt=0, strict=True)]
+
+    @model_validator(mode='after')
+    def verify_deadline(self):
+        if self.purge_after <= self.rejected_at:
+            raise ValueError('Scratch retention deadline must follow rejection')
+        return self
