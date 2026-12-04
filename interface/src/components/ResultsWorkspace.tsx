@@ -126,7 +126,7 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
       if(next===null)return;
       event.preventDefault();setView(analyticalViews[next]);
       event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
-    }}>{analyticalViews.map(tab=><button type="button" key={tab} role="tab" tabIndex={view===tab?0:-1} aria-selected={view===tab} aria-controls={`result-view-${tab}`} id={`result-tab-${tab}`} data-result-view={tab} onClick={()=>setView(tab)}>{tab==='Explore'?'Groups':tab}</button>)}</nav>
+    }}>{analyticalViews.map(tab=><button type="button" key={tab} role="tab" tabIndex={view===tab?0:-1} aria-selected={view===tab} aria-controls={`result-view-${tab}`} id={`result-tab-${tab}`} onClick={()=>setView(tab)}>{tab==='Explore'?'Groups':tab}</button>)}</nav>
     <div ref={bodyRef} className={`results-body ${studioExposure&&view==="Map"?"studio-map-panel":""}`} role="tabpanel" tabIndex={0} id={`result-view-${view}`} aria-labelledby={`result-tab-${view}`}>
       <article className="outcome-step result-active-operation">
         <header className="result-operation-heading"><div><h3>{view==='Explore'?`Groups${analytical?.group_by.length?' · '+analytical.group_by.join(' × '):''}`:view}</h3><span>{skillLabel(step.skill_id)} · {stepId} · {step.status.replaceAll('_',' ')}</span></div>{completed&&<span className="result-source-badge">{preliminary?(verificationStopped?'Verification incomplete':'Verification pending'):spatialView?'Spatial hash verified at read':verified||explored||interactiveAnalysis?'CSV hash verified at read':'Recorded snapshot'}</span>}</header>
@@ -192,7 +192,7 @@ export function ResultsWorkspace({record,notice,initialStep,initialView='Overvie
   const stopped = record && !['completed','queued','running','cancelling'].includes(record.status);
   const step=record?.steps.some(s=>s.step_id===chosenStep)?chosenStep:record?.steps[record.steps.length-1]?.step_id??'';
   return <aside className="record-workspace workspace-right-panel workflow-outcome-panel results-workspace" aria-labelledby="outcome-title">
-    <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Flow graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
+    <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Back to graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
     {record?.durable&&<RunTimeline run={record.durable}/>}
     {stopped&&<div className="results-run-failure" role="alert">
       <strong>Run {record.status.replaceAll('_',' ')}</strong>

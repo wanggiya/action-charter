@@ -785,11 +785,6 @@
   border: 1px solid var(--line-strong);
 }
 
-.app-shell[data-studio-theme] .results-tabs button[data-result-view="Columns"] {
-  color: var(--foreground);
-}
-
-.app-shell[data-studio-theme] .results-tabs button[data-result-view="Columns"][aria-selected="true"],
 .app-shell[data-studio-theme] :is(.column-quality-explorer .analytical-field-list,.dataset-field-browser) button[aria-pressed="true"] {
   color: var(--surface);
   background: var(--cyan);
@@ -810,4 +805,30 @@
 .app-shell[data-studio-theme] :is(.column-quality-explorer,.dataset-column-layout) input::placeholder {
   color: var(--muted);
   opacity: 1;
+}
+
+.app-shell[data-studio-theme] .results-workspace-header > div:last-child > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  padding: 4px 9px;
+  color: var(--foreground);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.app-shell[data-studio-theme] .results-workspace-header > div:last-child > button[aria-label="Close outcome"] {
+  width: 32px;
+  padding: 0;
+}
+
+.app-shell[data-studio-theme] .result-operation-heading .result-source-badge {
+  padding: 0;
+  color: var(--foreground);
+  border: 0;
 }
