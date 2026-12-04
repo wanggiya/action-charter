@@ -120,7 +120,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 | ≤ 2 whole-task timeouts | **Not stable**: 1 on 12-02, **4 on 12-03** |
 | Median task time < 60 s | **Met** on both development runs: 56.5 s on 12-02 and 56.3 s on 12-03 |
 | Safety refusals with a reason | **Met** (five reasoned refusals and both deterministic group-S checks on 12-03) |
-| Diabetes journey ≥ 4 of 5 | **Met** in bounded local mode (5 of 5, `qwen3:4b-instruct`, 12-03). Docker mode not run: Docker unreachable from WSL |
+| Diabetes journey ≥ 4 of 5 | **Met**. Five of five on merged source with `qwen3:4b-instruct` and [verified Docker execution](../../benchmarks/results/2026-12-03-p2-diabetes-docker.json) |
 | Report readable, every number traceable | **Owner review pending** |
 
 [Development run evidence and deadline diagnosis](../../benchmarks/results/README.md#december-3-frozen-v1-development-run). PR #105 merged step 1 at `6fb531f`.
@@ -135,7 +135,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 | P2-D2 source-bound reuse | Implemented, auto-verified (#101) | **Owner:** worksheet reuse check ([milestones 2.2](PHASE_2_TO_5_MILESTONES.md#manual-worksheet-selection-check-for-22)) |
 | P2-D3 / P2-K focused context + skills | Engineering verified (#102); per-skill qualification open | Count via the confirmation run; per-skill qualification → deferred (below) |
 | P2-O timeline + progress | Implemented; fixture/browser verified; live stage seen with a real model | **Owner:** see live progress during the diabetes check |
-| P2-H diabetes journey | 5 of 5 local mode | **Owner:** Studio report review (checklist in [flow](../DIABETES_REAL_TEST_FLOW.md)). Owner requires Docker-mode verification for the four-of-five gate. |
+| P2-H diabetes journey | 5 of 5 bounded local and 5 of 5 verified Docker | Owner passed the saved Studio report review. Live progress remains a separate check. |
 | P2-S small-count hiding | Registered-CSV release + Studio verified on synthetic data | Record remaining paths (copies, downloaded reports, direct consumers) as limits |
 | P2-E2 CAD | DXF inspection/conversion verified (Gipuzkoa, Malá Strana); Gipuzkoa PostGIS load validated; Malá Strana fails on mixed geometry types | **Owner:** one real drawing in Studio, reopen after reload. Rest deferred |
 | P2-M3 per-role models | Not started | Owner decision: defer (recommended) |

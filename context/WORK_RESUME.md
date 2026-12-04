@@ -9,7 +9,18 @@ diagnosis are recorded in [benchmark results](../benchmarks/results/README.md#de
 The merged-source confirmation run and Docker acceptance logs live in
 `tmp/p2-closeout/confirmation-rclVJx`. The owner requires Docker-mode
 verification for the four-of-five diabetes gate and approved the proposed
-deferrals. Final Studio checks and closeout merge are pending.
+deferrals. The owner reported that the Studio launcher/history, saved CAD
+reopen, worksheet reuse and saved diabetes report checks passed. The
+confirmation stopped at 21 of 27 without a final report. The Docker run
+did not start. Live progress was outside the saved-report check.
+
+A clean checkout of `6fb531f` completed all five full-file Docker-mode
+attempts. Each retained calculation confirmed Docker mode, a zero worker
+exit code, and no OOM. See [Docker verification](../benchmarks/results/2026-12-03-p2-diabetes-docker.json).
+The fresh frozen v1 benchmark is running in `tmp/p2-closeout/final-WB5eDP`.
+The local `docs/p2-confirmation` branch contains the development scorecard,
+owner decisions, and verified connector fix. Phase 3 implementation waits
+for the Phase 2 closeout merge.
 
 # Work resume — Phase 2 acceptance after GIS integration
 
