@@ -1,3 +1,13 @@
+# Work resume — Phase 2 closeout and Phase 3 entry (2026-12-04)
+
+The [Phase 2 closeout](../docs/PHASE_2_CLOSEOUT.md) records all owner checks,
+the merged-source benchmark, the accepted timeout shortfall and the Docker
+gate. The owner merge is the last Phase 2 step.
+
+After that merge, use the [Phase 3 plan](../docs/product-direction/PHASE_3_PLAN.md)
+and start with P3-1 (worker lifecycle measurement) and P3-2 (run workspace
+contract).
+
 # Work resume — close Phase 2 (2026-12-03)
 
 **Read first:** [PHASE_2_PLAN.md — Closeout plan (2026-12-03)](../docs/product-direction/PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first).

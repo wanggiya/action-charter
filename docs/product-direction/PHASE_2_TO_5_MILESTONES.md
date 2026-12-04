@@ -25,7 +25,7 @@ Data Card foundations (D1), source binding (D2) and focused context and skill lo
 
 ## Phase 3 — isolated, recoverable run workspaces
 
-Start after reviewing Phase 2 closeout and the platform experiments. Extend the existing Executor and verified-run services. The Planner proposes work and the Critic interprets evidence. Deterministic services own permissions, execution, verification and artifact promotion. [Runtime design](WORKFLOW_RUNTIME.md) · [Worker design](PLATFORM_DIRECTION.md)
+Detailed plan with task IDs: [PHASE_3_PLAN.md](PHASE_3_PLAN.md) (2026-12-04). Start after reviewing Phase 2 closeout. Extend the existing Executor and verified-run services. The Planner proposes work and the Critic interprets evidence. Deterministic services own permissions, execution, verification and artifact promotion. [Runtime design](WORKFLOW_RUNTIME.md) · [Worker design](PLATFORM_DIRECTION.md)
 
 | Slice | Deliverable and dependency | Evidence to retain |
 |---|---|---|

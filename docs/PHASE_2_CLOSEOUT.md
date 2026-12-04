@@ -1,6 +1,6 @@
 # Phase 2 evidence closeout
 
-**Status: open for the owner live-progress check and closeout merge.** PR #105
+**Status: closed upon merge of this closeout.** PR #105
 integrated Phase 2 at `6fb531f`. The [confirmation report](../benchmarks/results/2026-12-04-p2-confirmation-qwen3.5-9b.json)
 covers all 27 cases on that clean revision.
 
@@ -19,7 +19,7 @@ covers all 27 cases on that clean revision.
 |---|---|
 | P2-0 normal launcher and saved Run history | Passed per owner report |
 | P2-D2 Sales and Depots worksheet selection, then reopening Sales | Passed per owner report |
-| P2-H and P2-O full-file diabetes profile and follow-up with live progress and downloadable report | Owner passed the saved report review. Live progress was outside this saved-run check |
+| P2-H and P2-O full-file diabetes profile and follow-up with live progress and downloadable report | Passed. Owner confirmed live progress in a fresh Studio run and previously passed the saved report check |
 | P2-E2 real CAD conversion, map and saved run reopened after reload | Passed per owner report after reload |
 
 See the [worksheet steps](product-direction/PHASE_2_TO_5_MILESTONES.md#manual-worksheet-selection-check-for-22),

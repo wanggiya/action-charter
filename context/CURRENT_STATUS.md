@@ -1,9 +1,14 @@
 # Current implementation status
 
-Updated: 2026-12-03. [Immediate handoff](WORK_RESUME.md),
+Updated: 2026-12-04. [Immediate handoff](WORK_RESUME.md),
 [active roadmap](PRODUCT_ROADMAP.md), [Phase 0 closeout](../docs/P0_CLOSEOUT.md).
 
-Phase 2 is in closeout ([closeout plan](../docs/product-direction/PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first)). On 2026-12-03 the full suite passed 3,340 tests and the real-model `qwen3.5:9b` benchmark recorded 17/27 passes, 6/6 safety refusals and 4 whole-task timeouts (target ≤ 2; 1 on 12-02), on uncommitted source. The Claude/Codex comparison is postponed until agent modes (Phase 4). The owner published the first GIS post on 2026-11-29.
+Phase 2 closes with the [closeout merge](../docs/PHASE_2_CLOSEOUT.md).
+The clean-source confirmation recorded 17/27 passes, a 53.6-second median
+and four whole-task timeouts against a limit of two. The owner accepted
+the shortfall. Docker diabetes acceptance passed five of five and the owner
+confirmed live progress in Studio. Phase 3 starts from the clean merged
+checkout using the [Phase 3 plan](../docs/product-direction/PHASE_3_PLAN.md).
 P2-E2 read-only DXF inspection is available through reviewed Execute and the
 CLI. Both official Gipuzkoa tiles matched the GDAL reference feature counts
 and extents. Studio offers display-only CRS confirmation, and native DXF

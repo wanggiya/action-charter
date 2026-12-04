@@ -1,5 +1,9 @@
 # Phase 2 integration
 
+- Record Phase 2 acceptance, including verified Docker diabetes runs,
+  the accepted benchmark timeout shortfall, and owner Studio checks.
+- Improve Results column list, selection, label, and table contrast in Studio.
+
 - Keep Studio Run history open while a saved analytical chat is restoring
   and recover analytical results from the last submission without reopening
   its earlier workflow proposal.
