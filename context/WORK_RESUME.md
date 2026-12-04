@@ -4,12 +4,23 @@
 Owner decision 2026-12-03: the Claude/Codex comparison (X1/X2) is postponed until agent
 modes (Phase 4) are ready ([decision](../docs/decisions/2026-12-03-postpone-external-agent-comparison.md)).
 
-Next, in order: (1) owner commits the ~100 uncommitted files now on `main` through a
-branch and PR (screenshots in the repo root stay out); (2) agent records the 12-03
-benchmark, diagnoses the three new timeouts and `critic: unavailable`; (3) confirmation
-suite run on merged `main`; (4) owner checks: launcher/history, worksheet reuse,
-diabetes report in Studio, one real CAD drawing; (5) owner confirms deferrals and Docker
-mode; (6) `docs/PHASE_2_CLOSEOUT.md`. Then Phase 3 starts with `PHASE_3_PLAN.md`.
+PR #105 merged step 1 at `6fb531f`. The development benchmark and deadline
+diagnosis are recorded in [benchmark results](../benchmarks/results/README.md#december-3-frozen-v1-development-run).
+The merged-source confirmation run and Docker acceptance logs live in
+`tmp/p2-closeout/confirmation-rclVJx`. The owner requires Docker-mode
+verification for the four-of-five diabetes gate and approved the proposed
+deferrals. The owner reported that the Studio launcher/history, saved CAD
+reopen, worksheet reuse and saved diabetes report checks passed. The
+confirmation stopped at 21 of 27 without a final report. The Docker run
+did not start. Live progress was outside the saved-report check.
+
+A clean checkout of `6fb531f` completed all five full-file Docker-mode
+attempts. Each retained calculation confirmed Docker mode, a zero worker
+exit code, and no OOM. See [Docker verification](../benchmarks/results/2026-12-03-p2-diabetes-docker.json).
+The fresh frozen v1 benchmark is running in `tmp/p2-closeout/final-WB5eDP`.
+The local `docs/p2-confirmation` branch contains the development scorecard,
+owner decisions, and verified connector fix. Phase 3 implementation waits
+for the Phase 2 closeout merge.
 
 # Work resume — Phase 2 acceptance after GIS integration
 

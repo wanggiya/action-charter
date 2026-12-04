@@ -7,16 +7,56 @@ export function displayDragPosition(origin: Point, displayed: Point, current: Po
   return { x: displayed.x + (horizontal ? current.x - origin.x : (current.y - origin.y) * 1.25), y: displayed.y + (horizontal ? current.y - origin.y : (current.x - origin.x) * .72) };
 }
 export function bezierGeometry(start: Point, end: Point, horizontal: boolean) {
-  if(horizontal && end.x < start.x+36) {
-    const lane=Math.max(start.y,end.y)+72;
-    return {path:`M ${start.x} ${start.y} C ${start.x+40} ${start.y}, ${start.x+40} ${lane}, ${start.x+40} ${lane} L ${end.x-40} ${lane} C ${end.x-40} ${lane}, ${end.x-40} ${end.y}, ${end.x} ${end.y}`,labelX:(start.x+end.x)/2,labelY:lane-7};
+  const [from, acrossFrom] = horizontal ? [start.x, start.y] : [start.y, start.x];
+  const [to, acrossTo] = horizontal ? [end.x, end.y] : [end.y, end.x];
+  const gap = to - from;
+  const offset = acrossTo - acrossFrom;
+  const middle = (from + to) / 2;
+  const acrossMiddle = (acrossFrom + acrossTo) / 2;
+  const point = (along: number, across: number) => horizontal ? `${along} ${across}` : `${across} ${along}`;
+  const origin = `M ${point(from, acrossFrom)}`;
+  const finish = point(to, acrossTo);
+  const labelX = horizontal ? middle : acrossMiddle;
+  const labelY = (horizontal ? acrossMiddle : middle) - 7;
+
+  if (gap >= 0) {
+    if (offset === 0) return { path: `${origin} L ${finish}`, labelX, labelY };
+    const lead = Math.min(120, Math.max(gap * 0.45, Math.min(24, Math.abs(offset) / 3)));
+    return {
+      path: `${origin} C ${point(from + lead, acrossFrom)} ${point(to - lead, acrossTo)} ${finish}`,
+      labelX, labelY,
+    };
   }
-  if(!horizontal && end.y < start.y+36) {
-    const lane=Math.max(start.x,end.x)+72;
-    return {path:`M ${start.x} ${start.y} C ${start.x} ${start.y+40}, ${lane} ${start.y+40}, ${lane} ${start.y+40} L ${lane} ${end.y-40} C ${lane} ${end.y-40}, ${end.x} ${end.y-40}, ${end.x} ${end.y}`,labelX:lane+7,labelY:(start.y+end.y)/2};
+
+  // A backward edge can cross the empty space between separated blocks.
+  const blockClearance = horizontal ? 124 : 206;
+  if (Math.abs(offset) >= blockClearance) {
+    const lead = Math.min(48, Math.abs(offset) / 4);
+    return {
+      path: `${origin} C ${point(from + lead, acrossFrom)} ${point(from + lead, acrossFrom + offset / 4)} ${point(middle, acrossMiddle)} S ${point(to - lead, acrossTo)} ${finish}`,
+      labelX, labelY,
+    };
   }
-  const bend = horizontal ? (start.x + end.x) / 2 : (start.y + end.y) / 2;
-  return { path: horizontal ? `M ${start.x} ${start.y} C ${bend} ${start.y}, ${bend} ${end.y}, ${end.x} ${end.y}` : `M ${start.x} ${start.y} C ${start.x} ${bend}, ${end.x} ${bend}, ${end.x} ${end.y}`, labelX: horizontal ? bend : (start.x + end.x) / 2, labelY: horizontal ? (start.y + end.y) / 2 - 7 : bend - 7 };
+
+  // When the blocks overlap across the layout axis, route around them with
+  // tangent quarter-turns. The arrows still approach the input port head-on.
+  const lane = Math.max(acrossFrom, acrossTo) + blockClearance;
+  const departure = from + 30;
+  const arrival = to - 30;
+  const radius = 14;
+  return {
+    path: `${origin} L ${point(departure - radius, acrossFrom)}
+      Q ${point(departure, acrossFrom)} ${point(departure, acrossFrom + radius)}
+      L ${point(departure, lane - radius)}
+      Q ${point(departure, lane)} ${point(departure - radius, lane)}
+      L ${point(arrival + radius, lane)}
+      Q ${point(arrival, lane)} ${point(arrival, lane - radius)}
+      L ${point(arrival, acrossTo + radius)}
+      Q ${point(arrival, acrossTo)} ${point(arrival + radius, acrossTo)}
+      L ${finish}`,
+    labelX: horizontal ? middle : lane + 7,
+    labelY: horizontal ? lane - 7 : middle,
+  };
 }
 
 type Wire = { path: SVGPathElement; label: SVGTextElement | null; geometry: (position: Point) => ReturnType<typeof bezierGeometry> };

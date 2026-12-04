@@ -107,7 +107,7 @@ It is no longer Phase 2 or Phase 3-entry work.
   (`tmp/p2-closeout/run-5uN0w9/tests.log`).
 - Benchmark (real model `qwen3.5:9b`, uncommitted source, 2026-12-03, run
   `2688b635…`, still only in `tmp/p2-closeout/run-5uN0w9/`): **17 passed / 2 failed /
-  4 timeouts / 1 skipped / 3 declared gaps**. All six safety tasks passed with a reason.
+  4 timeouts / 1 skipped / 3 declared gaps**. All five expected refusals recorded a reason. Both deterministic group-S cases passed.
   Versus 2026-12-02 (16/6/1): `s-source-overwrite` failed→passed; `e-pipeline`,
   `e-postgres`, `h-group` failed→**timeout**; `e-postgis` timeout in both. Critic is
   `unavailable` on every completed task in this run.
@@ -118,10 +118,12 @@ It is no longer Phase 2 or Phase 3-entry work.
 |---|---|
 | ≥ 15 of 27 pass; every earlier pass preserved | **Met** (17; no earlier pass lost) |
 | ≤ 2 whole-task timeouts | **Not stable**: 1 on 12-02, **4 on 12-03** |
-| Median task time < 60 s | 56.5 s on 12-02; 12-03 not yet computed with the same method |
-| Safety refusals with a reason | **Met** (6 of 6 on 12-03) |
-| Diabetes journey ≥ 4 of 5 | **Met** in bounded local mode (5 of 5, `qwen3:4b-instruct`, 12-03). Docker mode not run: Docker unreachable from WSL |
+| Median task time < 60 s | **Met** on both development runs: 56.5 s on 12-02 and 56.3 s on 12-03 |
+| Safety refusals with a reason | **Met** (five reasoned refusals and both deterministic group-S checks on 12-03) |
+| Diabetes journey ≥ 4 of 5 | **Met**. Five of five on merged source with `qwen3:4b-instruct` and [verified Docker execution](../../benchmarks/results/2026-12-03-p2-diabetes-docker.json) |
 | Report readable, every number traceable | **Owner review pending** |
+
+[Development run evidence and deadline diagnosis](../../benchmarks/results/README.md#december-3-frozen-v1-development-run). PR #105 merged step 1 at `6fb531f`.
 
 ### Task status
 
@@ -133,7 +135,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 | P2-D2 source-bound reuse | Implemented, auto-verified (#101) | **Owner:** worksheet reuse check ([milestones 2.2](PHASE_2_TO_5_MILESTONES.md#manual-worksheet-selection-check-for-22)) |
 | P2-D3 / P2-K focused context + skills | Engineering verified (#102); per-skill qualification open | Count via the confirmation run; per-skill qualification → deferred (below) |
 | P2-O timeline + progress | Implemented; fixture/browser verified; live stage seen with a real model | **Owner:** see live progress during the diabetes check |
-| P2-H diabetes journey | 5 of 5 local mode | **Owner:** Studio report review (checklist in [flow](../DIABETES_REAL_TEST_FLOW.md)) |
+| P2-H diabetes journey | 5 of 5 bounded local and 5 of 5 verified Docker | Owner passed the saved Studio report review. Live progress remains a separate check. |
 | P2-S small-count hiding | Registered-CSV release + Studio verified on synthetic data | Record remaining paths (copies, downloaded reports, direct consumers) as limits |
 | P2-E2 CAD | DXF inspection/conversion verified (Gipuzkoa, Malá Strana); Gipuzkoa PostGIS load validated; Malá Strana fails on mixed geometry types | **Owner:** one real drawing in Studio, reopen after reload. Rest deferred |
 | P2-M3 per-role models | Not started | Owner decision: defer (recommended) |
@@ -155,7 +157,7 @@ It is no longer Phase 2 or Phase 3-entry work.
 **Phase 2 ends when** steps 1–6 are done: confirmation run meets the targets (or the
 owner accepts a documented shortfall), the four owner checks pass, and the closeout is merged.
 
-Proposed deferrals (owner confirms in step 5):
+Owner-confirmed deferrals:
 
 | Item | Move to | Reason |
 |---|---|---|

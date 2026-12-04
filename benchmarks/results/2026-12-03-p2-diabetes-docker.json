@@ -1,0 +1,67 @@
+{
+  "evidence_kind": "real_model",
+  "code_version": "6fb531f8fcbcb8c84f127f34467ef99711afb7f0",
+  "worker_image": "sha256:813ca56698e361c1c0dbf152ba210c4e91ad568912a768dc03ddf032337ae56f",
+  "worker_protocol": "dataset-profile-v1",
+  "required_passes": 4,
+  "worker_assertions": [
+    "runtime mode is Docker",
+    "worker exited zero",
+    "worker was not OOM killed"
+  ],
+  "settings": {
+    "timeout_seconds": 45,
+    "max_tokens": 1200,
+    "reasoning_effort": "none"
+  },
+  "dataset": "full diabetes encounter CSV with codebook",
+  "summary": {
+    "completed": 5,
+    "attempts": 5,
+    "model": "qwen3:4b-instruct",
+    "runtime": "docker",
+    "gate_met": true
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "completed",
+      "rows": 101766,
+      "model_calls": 2,
+      "tools": 3,
+      "seconds": 54.0
+    },
+    {
+      "attempt": 2,
+      "status": "completed",
+      "rows": 101766,
+      "model_calls": 2,
+      "tools": 3,
+      "seconds": 39.83
+    },
+    {
+      "attempt": 3,
+      "status": "completed",
+      "rows": 101766,
+      "model_calls": 2,
+      "tools": 3,
+      "seconds": 35.5
+    },
+    {
+      "attempt": 4,
+      "status": "completed",
+      "rows": 101766,
+      "model_calls": 2,
+      "tools": 3,
+      "seconds": 35.41
+    },
+    {
+      "attempt": 5,
+      "status": "completed",
+      "rows": 101766,
+      "model_calls": 2,
+      "tools": 3,
+      "seconds": 34.38
+    }
+  ]
+}
