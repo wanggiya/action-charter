@@ -64,3 +64,24 @@ The stream neither changes run state nor exposes protected run records.
   approval, changed plan) → refused with reason; unchanged case resumes from the right
   step and produces the same verified result as an uninterrupted run.
 - Streaming: a test proves partial model output is never executed or saved as a result.
+
+## P3-2 run-workspace storage foundation
+
+The trusted `RunWorkspaceStore` creates a server-generated run under
+`<runtime store>/workflow-state/runs/<run_id>`. It publishes one complete
+manifest and read-only input snapshots alongside separate process and
+outcome directories. A directory lock serializes the per-project run and
+snapshot-byte quotas. The manifest verifies a run-bound hash chain and the
+declared number of inputs. It is a consistency check in trusted host storage,
+whereas authorization and worker isolation are enforced at separate boundaries.
+
+Snapshot staging rejects traversal, symlinks, hardlinks, changed input files
+and registered protected CSVs. Workspace publication checks CSV protection again
+while holding the registration transaction. A future worker adapter must
+recheck policy before exposing a staged file. The store stages declared
+individual files, so multipart GIS packages require explicit member binding.
+
+The store has no model-facing or public execution entry point. Worker mounts,
+process/output disk limits, verified promotion and retention cleanup require
+the subsequent runtime and artifact lifecycle. Separate directory paths and
+file modes alone provide no cross-worker isolation guarantee.
