@@ -56,8 +56,8 @@ const frontend=createServer(async(req,res)=>{
    res.writeHead(response.status,{'Content-Type':'application/json'});res.end(body);return;
   }
   const pathname=new URL(req.url,'http://localhost').pathname;
-  const file=pathname.startsWith('/assets/')?resolve(repo,'interface/dist','.'+pathname):resolve(repo,'interface/dist/index.html');
-  const content=await readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html'})[extname(file)]??'application/octet-stream');res.end(content);
+  const file=(pathname.startsWith('/assets/') || ['/governed-flow.svg','/favicon.svg'].includes(pathname))?resolve(repo,'interface/dist','.'+pathname):resolve(repo,'interface/dist/index.html');
+  const content=await readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'})[extname(file)]??'application/octet-stream');res.end(content);
  }catch(error){res.writeHead(500);res.end(String(error));}
 });
 await new Promise(done=>frontend.listen(0,'127.0.0.1',done));
@@ -207,9 +207,16 @@ try{
            rect.top >= bounds.top - 2 && rect.bottom <= bounds.bottom + 2;
        });
    }, openingZoom + 0.01);
+   if (captureDir) await page.screenshot({path:resolve(captureDir,'04-workflow-graph.png')});
 
    await page.getByRole('button',{name:'Open recorded outcome'}).click();
    await outcome.getByRole('tab',{name:'Checks',exact:true}).waitFor();
+   if (captureDir) {
+     await outcome.getByRole('tab',{name:'Report',exact:true}).click();
+     await outcome.getByRole('heading',{name:/Vector layer conversion/}).waitFor();
+     await page.screenshot({path:resolve(captureDir,'03-report.png')});
+     await outcome.getByRole('tab',{name:'Checks',exact:true}).click();
+   }
    await outcome.getByText('Run timeline',{exact:true}).click();
    const timeline = outcome.locator('.result-run-timeline');
    await timeline.getByText(/^Completed/).first().waitFor();
