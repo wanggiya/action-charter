@@ -64,3 +64,40 @@ The stream neither changes run state nor exposes protected run records.
   approval, changed plan) → refused with reason; unchanged case resumes from the right
   step and produces the same verified result as an uninterrupted run.
 - Streaming: a test proves partial model output is never executed or saved as a result.
+
+## P3-2 run-workspace storage foundation
+
+The trusted `RunWorkspaceStore` creates a server-generated run under
+`<runtime store>/workflow-state/runs/<run_id>`. It publishes one complete
+manifest and read-only input snapshots alongside separate process and
+outcome directories. A directory lock serializes the per-project run and
+snapshot-byte quotas. The manifest verifies a run-bound hash chain and the
+declared number of inputs. It is a consistency check in trusted host storage,
+whereas authorization and worker isolation are enforced at separate boundaries.
+
+Snapshot staging rejects traversal, symlinks, hardlinks, changed input files
+and registered protected CSVs. Workspace publication checks CSV protection again
+while holding the registration transaction. A future worker adapter must
+recheck policy before exposing a staged file. The store stages declared
+individual files, so multipart GIS packages require explicit member binding.
+
+The store has no model-facing or public execution entry point. Worker mounts,
+process/output disk limits and verified promotion require the subsequent
+runtime and artifact lifecycle. Separate directory paths and file modes
+alone provide no cross-worker isolation guarantee.
+
+The trusted runtime can record a rejected step after its worker stops. The
+receipt binds the step directory identity and a seven-day default retention
+deadline. Explicit cleanup removes only an expired rejected step directory
+and retains its receipt, manifest, snapshots and outcomes. Cleanup refuses
+a replaced path and is safe to repeat. Automatic invocation and worker-stop
+confirmation remain integration work. A runtime retry must never reuse a
+rejected step directory.
+
+Before mounting, the worker adapter can prepare a step with only the
+normalized inputs declared for it. The store verifies that each snapshot
+belongs to the run, still has the recorded SHA-256 and read-only mode, and is
+still permitted by protected-source policy. It then creates a fresh private
+scratch directory. Existing and previously rejected step IDs cannot be
+reallocated. The returned paths are host-side mount candidates. The runtime
+adapter still owns the actual mounts, limits, and stop confirmation.
