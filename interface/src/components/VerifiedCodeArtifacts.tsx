@@ -123,7 +123,7 @@ export function VerifiedCodeRunInventory({ selectedRecordId }: { selectedRecordI
     <summary>Reviewed code runs</summary>
     <label>
       Run workspace
-      <select value={selected} onChange={event => setSelected(event.target.value)}>
+      <select aria-label="Run workspace" value={selected} onChange={event => setSelected(event.target.value)}>
         <option value="">Choose a run</option>
         {otherRuns.map(run => <option key={run.run_id} value={run.run_id}>
           {new Date(run.recorded_at).toLocaleString()} · {run.run_id.slice(0, 8)} · {run.artifact_count ? `${run.artifact_count} CSV` : stageLabels[run.status] ?? run.status}

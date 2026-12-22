@@ -195,7 +195,7 @@ def test_old_shared_task_records_do_not_supply_live_foreign_memory(project):
     assert result['active_task_id']==CHAT and result['task_message_count']==4
     assert 'Foreign secret context' not in client.requests[0].messages[1].content
     with storage.database(project) as connection:
-        assert storage._get(connection,'tasks',shared)==archived | {'messages':[dict(archived['messages'][0],selected_skill_ids=None,plan_skill_ids=None)]}
+        assert storage._get(connection,'tasks',shared)==archived | {'messages':[dict(archived['messages'][0],selected_skill_ids=None,plan_skill_ids=None,python_plan_filename=None)]}
 
 
 def test_explicit_workflow_binding_is_validated_and_private(project):

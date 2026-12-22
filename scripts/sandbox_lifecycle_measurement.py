@@ -1,5 +1,6 @@
 """Compare fresh and reused containers on a fixed, synthetic profile job."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -88,6 +89,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', default='runc', choices=('runc', 'runsc', 'kata'))
     parser.add_argument('--attempts', type=int, choices=range(2, 11), default=5)
+    parser.add_argument('--concurrent-fresh', action='store_true',
+                        help='Measure a pair of fresh workers on the same fixture')
     args = parser.parse_args()
     host = json.loads(call('info', '--format', '{{json .Runtimes}}').stdout)
     if args.runtime not in host:
@@ -108,10 +111,19 @@ def main():
                  for _ in range(args.attempts)]
         reused = measure(image, args.runtime, fixture, payload, digest, args.attempts, worker_entry, reused=True)
         stopped = measure(image, args.runtime, fixture, payload, digest, 0, worker_entry, reused=False, interrupt=True)
+        concurrent = None
+        if args.concurrent_fresh:
+            start = time.monotonic()
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(measure, image, args.runtime, fixture, payload, digest,
+                                    1, worker_entry, reused=False) for _ in range(2)]
+                workers = [job.result() for job in jobs]
+            concurrent = {'elapsed_ms': milliseconds(start), 'workers': workers}
         if hashlib.sha256(fixture.read_bytes()).hexdigest() != digest:
             raise RuntimeError('Measurement fixture changed')
     print(json.dumps({
         'runtime': args.runtime, 'image': image, 'fixture_sha256': digest,
+        'concurrent_fresh': concurrent,
         'fresh': fresh, 'reused': reused, 'interruption_probe': stopped,
         'fresh_median_create_and_job_ms': statistics.median(row['create_ms'] + row['jobs'][0]['job_ms'] for row in fresh),
         'reused_median_job_ms': statistics.median(row['job_ms'] for row in reused['jobs']),

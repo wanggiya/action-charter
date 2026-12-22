@@ -1,5 +1,107 @@
 # Work resume — Phase 3 code-step preflight (2026-12-05)
 
+The persistent Phase 3 regression rerun is at
+`tmp/p3-qualification/regression.log` relative to the main checkout. The
+previous temporary logs were unavailable after the environment changed.
+The two-step HTTP fixture passed, and Chromium opened its verified output
+through Studio Results, inspected proposal provenance, refreshed and
+downloaded the same downstream CSV bytes. This uses the real HTTP and UI
+with a test worker. Docker became unavailable in the current WSL session,
+so this check does not replace the real Docker boundary run or the owner
+real-data Studio acceptance.
+
+
+The Docker qualification now records each named case. On real Docker it
+verified input and root filesystem protections, loopback-only interfaces,
+scratch bounds, and the configured memory and process limits. It rejected
+an invalid column type and an oversized CSV without publishing them, and
+verified cleanup after error and timeout. The broader Phase 3 boundary
+gate remains open.
+
+The real `qwen3.5:9b` v1 comparison started with the Phase 2 configuration
+(120 seconds, 1,024 output tokens, reasoning none). It uses a disposable
+benchmark project, fixture writes and an isolated benchmark database.
+The output is at `/tmp/actioncharter-phase3-real-v1.log`. This measures
+the original suite before adding v2 code, boundary and resume cases.
+
+
+The isolated v1 fixture benchmark completed with 15 passes, nine skips
+and three unsupported cases. There were no failures, errors or timeouts.
+This checks benchmark plumbing only. It does not replace the 17/27
+real-model comparison or the pending v2 additions. The current-code Docker
+qualification passed image admission, verified publication, CLI readback
+and cleanup after failure and timeout. A full Python gate covering the
+latest proposal and recovery fixes is running with output at
+`/tmp/actioncharter-phase3-recovery-gate.log`.
+
+
+The corrected full integration run completed with 3,392 passes and 15
+warnings. It began before the final proposal and recovery fixes, which
+passed their focused checks. The Docker lifecycle script now supports
+`--concurrent-fresh`. The two-worker synthetic run passed source checks
+and removed both containers. That result does not establish a production
+concurrency limit.
+
+
+The code-step, workspace, write-policy and HTTP regression selection
+passed 64 tests after the ended-session recovery fix. Strict import
+layers, compatibility and the frontend build also passed. The fresh
+Docker lifecycle recheck confirmed container removal after interruption.
+The full Python rerun is still in progress. The complete boundary suite,
+benchmark v2 and owner Studio acceptance remain open.
+
+
+The local `qwen3:4b-instruct` running-total qualification passed using
+synthetic amounts 4, 7 and 9. Compact Planner routing and drafting took
+7.853 and 6.943 seconds. The exact review and operator approval led to
+pinned Docker execution, verified publication and CLI readback of
+4, 11 and 20. A reopen initially failed because the write session had
+ended. The corrected assessment reverified all three rows and reported
+the completed run with expired authority. This check used the shared
+Studio services directly. Browser and owner acceptance remain open.
+
+
+Real-model qualification reached a saved `qwen3.5:9b` draft and exact
+read-only review on a synthetic stateful CSV task. Operator inspection
+found a dictionary yield and incorrect recurrence, so the draft was
+withheld from Docker. Draft assembly now rejects literal dictionary
+yields and gives the model a tuple example. Three focused Planner tests
+passed, including bounded correction of the dictionary case. The live
+retry selected Python in 2.68 seconds, then timed out during drafting.
+Real-model verified execution remains open. The corrected integration
+suite was started before this latest Planner change with output at
+`/tmp/actioncharter-phase3-corrected.log`.
+
+
+The logged full suite finished in 19m42s with 3,389 passes and three failures.
+The failures were stale test expectations: the Vite
+proxy now uses an options object, the Python proposal adds a classified
+model request constructor, and archived messages normalize the optional
+Python plan filename to null. All three affected modules passed on rerun
+after updating the expectations. Keep the original full-suite log as
+pre-fix evidence and rerun the full gate on the assembled candidate.
+
+
+After the integration branch was backed up to origin, the full Python
+suite was restarted with a persistent log at
+`/tmp/actioncharter-phase3-45c2e49.log`. The previous session's final
+result was unavailable. The code-step and HTTP structure checks passed
+(36 tests). The real Docker synthetic qualification passed image
+admission, verified publication, CLI read and failed-worker cleanup.
+A separate local `qwen3:4b-instruct` reproduction stopped at
+`python_method_selection` with a timeout before saving a draft.
+The reported exact-review failure remains unreproduced on that attempt.
+A matching synthetic rehearsal using local `qwen3.5:9b` with reasoning
+effort set to `none` reached the 145-second outer deadline without saving
+a Python proposal. The model stage at termination was unconfirmed.
+A stage-instrumented real-model run with a compact synthetic context
+completed method selection in 16.648 seconds and drafting in 43.344
+seconds. A 19.222-second correction yielded a validated draft. This
+isolated run did not save the draft or execute it.
+
+
+
+
 For the mixed-workflow bridge, use one registered CSV-producing operation.
 Its existing validator checks output bytes, row count, columns and source
 identity. The handoff must join the durable execution and validation records

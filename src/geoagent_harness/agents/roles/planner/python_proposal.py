@@ -53,6 +53,9 @@ def _assemble_csv_script(draft: CodeReply) -> PythonDraft:
             or functions[0].args.vararg or functions[0].args.kwarg
             or functions[0].args.defaults or functions[0].decorator_list):
         raise ValueError('Define one undecorated transform(rows) function with one positional parameter.')
+    if any(isinstance(node, ast.Yield) and isinstance(node.value, (ast.Dict, ast.DictComp))
+           for node in ast.walk(functions[0])):
+        raise ValueError('Yield a list or tuple in the declared column order, for example yield (state,).')
     output = TabularOutputContract(name='result.csv', contract='tabular', **draft.output.model_dump())
     columns = tuple(column.name for column in output.columns)
     script = f"""{source}
@@ -118,7 +121,8 @@ def plan_python_if_needed(client, *, message, source, operations, guidance, budg
     request = _request(CodeReply,
         'Define a Python standard-library function transform(rows). The rows argument is an iterable '
         'of CSV dictionaries with string values. Yield one list or tuple per output row in the required '
-        'column order. The adapter handles reading, headers and writing. Do not open files or print rows. '
+        'column order. For one column use yield (value,). Never yield a dictionary. '
+        'The adapter handles reading, headers and writing. Do not open files or print rows. '
         'Return JSON with source_lines (one Python line per string, including indentation) and output '
         '(min_rows, max_rows, max_bytes, columns). Each column declares name, type and nullable. '
         'Preserve user-specified column names and order. No data rows or tools are supplied. '

@@ -13,7 +13,7 @@ from geoagent_harness.contracts.planning import WorkflowPlan
 from geoagent_harness.core.policy.approvals.service import (
     ApprovalError, _record_plan_decision, load_approval, plan_sha256, verify_approval,
 )
-from geoagent_harness.core.policy.write_policy import WritePolicyError, check, ticket
+from geoagent_harness.core.policy.write_policy import StaleWriteAuthorization, WritePolicyError, check, ticket
 from geoagent_harness.platform.storage.protected_sources import protected_source_digest
 from geoagent_harness.platform.execution_services import execution_services
 from geoagent_harness.platform.workspace import runtime_store_path
@@ -26,7 +26,7 @@ class CodeStepPolicyError(ValueError):
 
 
 class CodeApprovalExpired(CodeStepPolicyError):
-    """An otherwise matching code approval has expired."""
+    """An otherwise matching approval has lost its execution authority."""
 
 
 def check_code_review_binding(step: CodeStep, *, recorded_review_sha256: str | None) -> None:
@@ -150,6 +150,8 @@ def verify_code_step_approval(
             raise CodeStepPolicyError(result.reason)
         if check(project_root, approval) is None:
             raise CodeStepPolicyError('Code execution requires a current session-bound approval')
+    except StaleWriteAuthorization as error:
+        raise CodeApprovalExpired(str(error)) from error
     except (ApprovalError, WritePolicyError) as error:
         raise CodeStepPolicyError(str(error)) from error
     return proposal

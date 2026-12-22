@@ -548,7 +548,7 @@ def test_failed_first_chat_remains_in_inventory_without_copying_prompt_to_teleme
     assert 'private request content' not in json.dumps(diagnostics(project,ID))
 
 
-@pytest.mark.parametrize("repair", [False, True])
+@pytest.mark.parametrize("repair", [None, "signature", "dictionary"])
 def test_planner_can_choose_reviewed_python_in_normal_dialogue(project, monkeypatch, repair):
     from geoagent_harness.task_actions import draft_code_step
     from geoagent_harness.task_actions.code_step_review import code_step_review
@@ -567,7 +567,11 @@ def test_planner_can_choose_reviewed_python_in_normal_dialogue(project, monkeypa
     )
     if repair:
         previous = client.responses[-1]
-        client.responses.insert(1, previous | {'source_lines': ['def wrong_function(rows):', '    yield (1,)']})
+        invalid_source = {
+            'signature': ['def wrong_function(rows):', '    yield (1,)'],
+            'dictionary': ['def transform(rows):', '    yield {"count": 1}'],
+        }
+        client.responses.insert(1, previous | {'source_lines': invalid_source[repair]})
 
     from geoagent_harness.task_actions.planner_submission import SubmissionRequest, submission_action
 

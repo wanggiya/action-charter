@@ -647,6 +647,12 @@ def test_studio_code_actions_require_review_and_reserve_exact_run(proposal, tmp_
         assert post_code_step(handler, context, execution | {'approver': 'owner', 'reason': 'recheck'}) is RESPONSE_SENT
         assert responses.pop()[0] == 409 and len(timeline) == 1
 
+    timestamp -= timedelta(minutes=31)
+    handler.path = '/api/v1/code-steps/resume-check'
+    assert post_code_step(handler, context, execution)['disposition'] == 'completed_approval_expired'
+    handler.path = '/api/v1/code-steps/execute'
+    assert post_code_step(handler, context, execution) is RESPONSE_SENT
+    assert responses.pop()[0] == 409 and len(timeline) == 1
 
 
 def test_saved_python_proposal_binds_bytes_without_granting_authority(proposal, tmp_path, monkeypatch):

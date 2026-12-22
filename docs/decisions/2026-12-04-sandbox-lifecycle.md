@@ -1,7 +1,7 @@
 # P3-1 sandbox lifecycle measurements
 
-**Status: partial evidence.** The laptop comparison covers Docker `runc`.
-A runtime decision is pending the remaining boundary and runtime measurements.
+**Laptop pilot decision.** Use fresh Docker `runc` containers per job.
+The boundary suite and laptop concurrency qualification remain open.
 [Tracking issue](https://github.com/wanggiya/action-charter/issues/109)
 
 ## Measured on WSL2
@@ -54,3 +54,21 @@ already installed:
 ```bash
 .venv/bin/python scripts/sandbox_lifecycle_measurement.py --runtime runc
 ```
+
+
+## Integration candidate recheck
+
+Two fresh containers and two calls in one reused container ran the same
+20,000-row synthetic CSV fixture. Fresh container creation plus execution
+took a median of 601.2 ms. The largest fresh-run cgroup peak was 27.82 MiB.
+A reused job took a median of 403.15 ms after startup. The interruption
+probe removed its container in 23.9 ms after the kill command returned.
+This is single-worker lifecycle evidence. Concurrent resource use still
+needs measurement before setting a laptop concurrency limit.
+
+The optional `--concurrent-fresh` measurement completed two fresh workers
+in 552.1 ms on the same synthetic fixture. Their cgroup peaks were
+11.05 and 11.10 MiB. Both results matched the source and both containers
+were removed. This demonstrates two-worker operation for this workload.
+The laptop qualification still needs an admission limit under realistic
+model and data pressure.

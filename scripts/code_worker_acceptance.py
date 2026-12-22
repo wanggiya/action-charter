@@ -26,13 +26,13 @@ ISOLATION_CHECK = """
 import errno
 import os
 from pathlib import Path
-import subprocess
-import sys
 import socket
 
 assert os.getuid() == 65534
 assert [name for _, name in socket.if_nameindex()] == ['lo']
 assert sorted(os.listdir('/inputs')) == ['0']
+assert int(Path('/sys/fs/cgroup/pids.max').read_text()) == 32
+assert int(Path('/sys/fs/cgroup/memory.max').read_text()) == 64 * 1024**2
 source = Path('/inputs/0')
 assert source.read_text() == 'count\\n1\\n'
 try:
@@ -78,12 +78,14 @@ def main():
             'output': {'min_rows': 1, 'max_rows': 1, 'max_bytes': 1024,
                        'columns': [{'name': 'count', 'type': 'integer', 'nullable': False}]},
         }))
-        for code, expected, seconds in (
-            (ISOLATION_CHECK, None, 10),
-            (wrapped.code, None, 10),
-            ("open('result.csv', 'w').write('count\\nnot-an-integer\\n')", 'declared type', 10),
-            ('raise RuntimeError()', 'Code worker failed', 10),
-            ('import time\ntime.sleep(20)', 'time budget', 2),
+        cases = {}
+        for case, code, expected, seconds in (
+            ('runtime_isolation', ISOLATION_CHECK, None, 10),
+            ('wrapped_calculation', wrapped.code, None, 10),
+            ('invalid_column_type', "open('result.csv', 'w').write('count\\nnot-an-integer\\n')", 'declared type', 10),
+            ('oversized_output', "open('result.csv', 'w').write('x' * 1025)", 'Code worker failed', 10),
+            ('worker_error', 'raise RuntimeError()', 'Code worker failed', 10),
+            ('deadline_cleanup', 'import time\ntime.sleep(20)', 'time budget', 2),
         ):
             proposal = CodeStep.model_validate({
                 'kind': 'code', 'language': 'python', 'image': image_id,
@@ -163,9 +165,10 @@ def main():
             assert observation['status'] == expected_status
             assert [event['stage'] for event in observation['events']][:2] == ['prepared', 'starting_worker']
             assert not docker('ps', '-a', '--filter', 'label=org.actioncharter.job=code-qualification').splitlines()[1:]
+            cases[case] = observation['status']
         assert source.read_bytes() == b'count\n1\n'
     evidence = {
-        'image_id': image_id, 'approved_fixture_publication': 'passed',
+        'image_id': image_id, 'cases': cases, 'approved_fixture_publication': 'passed',
         'image_admission': 'verified_local_id', 'cli_csv_read': 'passed',
         'failed_and_timed_out_jobs_removed': True, 'stage_evidence': 'passed', 'wrapped_calculation': 'passed',
     }
