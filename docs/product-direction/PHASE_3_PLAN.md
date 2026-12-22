@@ -1,12 +1,31 @@
 # Phase 3 — isolated, recoverable run workspaces
 
-Planned 2026-12-04. **Not started.** Entry gate: the Phase 2 closeout is merged and
+Planned 2026-12-04. **In progress in the Phase 3 worktree.** Entry gate: the Phase 2 closeout is merged and
 `main` is clean ([remaining Phase 2 steps](PHASE_2_PLAN.md#update-2026-12-04--what-is-left-read-this-first)).
 This plan extends the phase table in [WORKING_METHOD.md](WORKING_METHOD.md) and the
 milestones 3.1–3.5 in [PHASE_2_TO_5_MILESTONES.md](PHASE_2_TO_5_MILESTONES.md#phase-3--isolated-recoverable-run-workspaces).
 It incorporates the agent draft `tmp/p2-closeout/final-WB5eDP/PHASE_3_PLAN.draft.md`.
 Background: [workflow runtime](WORKFLOW_RUNTIME.md), [platform direction §3 workers](PLATFORM_DIRECTION.md#3-workers-one-control-layer-several-kinds-of-worker),
 [server autonomy](SERVER_AUTONOMY_DESIGN.md).
+
+## Current delivery order
+
+1. Verify saved-plan opening through Studio, its proxy and the API on the
+   same project. A synthetic two-step plan opened through Vite and the real
+   ActionCharter HTTP API without creating a run. The upstream-unavailable
+   case returned a JSON HTTP 502. A private Chromium session opened the same
+   type of saved plan through Vite and displayed **Prepare workflow run**.
+   The cause of the original session failure remains unverified.
+2. Start a fresh Studio conversation on real data. The Planner discovers
+   fields, uses registered operations and proposes Python when needed.
+   Acceptance requires a readable analysis report with recorded evidence.
+3. Interrupt that analysis after a verified intermediate result and resume
+   it. Compare outputs to the uninterrupted run, verify writes occur once,
+   and confirm that Studio and CLI report the same evidence.
+4. Close against the exit criteria below on one release candidate. Distinguish
+   implemented features, verified behavior and open gates. Phase 4 compares
+   agent modes on the shared runtime. Phase 5 delivers Guided and Studio
+   interfaces with a Linux Personal package.
 
 ## 1. Goal
 
@@ -217,7 +236,7 @@ One issue → one branch → one small PR each. IDs for issues and branches (`fe
 | P3-8 | **Document corpus** (§3.7): fetch worker, extraction, quote locator | P3-3, P3-4; D3 | Captured source reopened offline; quote found by page/offset; out-of-scope domain refused with zero requests; injected instruction in a document not followed | D |
 | P3-9 | **Studio + CLI run workspace view** (§3.8) | P3-6, P3-7 | Same run, same facts in Studio and CLI; browser check; no protected content shown | E |
 | P3-10 | **Benchmark suite v2**: v1 + groups C (code, ~6 tasks incl. current failures `h-join`, `h-quality`), B (boundary, ~6), R (resume, ~4), D (documents, ~3); fixture + real-model runs | P3-5…P3-8 (definitions can start at P3-2) | v2 definitions frozen; real-model results labelled; v1 not below the Phase 2 closeout (17 passes, no lost pass) | E |
-| P3-11 | **Phase 3 closeout**: exit journey + `docs/PHASE_3_CLOSEOUT.md` | All | Exit criteria (§6) mapped to evidence; limits listed | — |
+| P3-11 | **Phase 3 closeout**: exit journey + `docs/PHASE_3_CLOSEOUT.md` | All | Exit criteria (§6) mapped to evidence; limits listed; README, showcase, and release materials rehearsed | — |
 
 Parallel work: at most three agents at a time (A, B, then C/D/E), each in its own
 worktree. P3-2 and P3-1 can start together; C and D start after A and B reach P3-3/P3-6.
@@ -231,7 +250,7 @@ worktree. P3-2 and P3-1 can start together; C and D start after A and B reach P3
 | **M3-C Model code, verified** (3.3) | P3-5, P3-6 | Approve a model-written Python step in Studio; good output promoted, bad output rejected with reasons |
 | **M3-D Interrupt and resume** (3.4) | P3-7 | Kill a run mid-way, resume it; a changed input is refused; write not repeated |
 | **M3-E Document corpus** (3.5) | P3-8 | Governors/senators sources captured; quote located by page |
-| **M3-F Exit** | P3-9, P3-10, P3-11 | One retained journey + suite v2 results + closeout |
+| **M3-F Exit** | P3-9, P3-10, P3-11 | One retained journey, suite v2 results, README, showcase and release packet |
 
 ## 6. Phase 3 exit criteria (measurable)
 
@@ -249,6 +268,10 @@ worktree. P3-2 and P3-1 can start together; C and D start after A and B reach P3
 7. Suite v1 not below the Phase 2 closeout; `make test`, strict layers, compatibility,
    `make interface-validate` pass.
 8. Memory per sandbox and the laptop concurrency limit recorded.
+9. Complete the [README, showcase and release rehearsal](PHASE_3_SHOWCASE_RELEASE.md)
+   against the same candidate revision. The owner runs the real-data journey
+   manually in the new Studio and checks the execution evidence described in
+   that guide. Publication remains owner-managed.
 
 Evidence labels as always: fixture/fake-model vs real local model (model, settings,
 date); failures kept.
@@ -257,7 +280,7 @@ date); failures kept.
 
 | ID | Decision | Needed by | Recommendation |
 |---|---|---|---|
-| D1 | Sandbox runtime and lifecycle | M3-A | Decide from P3-1 data. Likely: fresh `docker-runc` per job on laptops (gVisor if overhead is small), microVM for Platform servers |
+| D1 | Sandbox runtime and lifecycle | M3-A | Owner selected fresh `docker-runc` per job for the laptop Python pilot on 2026-12-05. Server runtime selection remains open. |
 | D2 | Code languages in Phase 3 | P3-5 | Python only; SQL in disposable databases later (Phase 7) |
 | D3 | Allowed fetch domains for the PA corpus | P3-8 | Official `.gov` sites of the governors and senators chosen earlier; add others one by one |
 | D4 | Group-C target | P3-10 | 4 of 6 with `qwen3.5:9b` |

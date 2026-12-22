@@ -204,6 +204,11 @@ def _submission_action(request: SubmissionRequest, *, project_root: Path, model_
                 'file_bytes':sum((item.get('card') or {}).get('file_bytes') or 0 for item in context_reads)}
         record['status'] = 'proposal_only'
         record['finding'] = refusal or ('Proposal saved after preliminary metadata discovery. No workflow run executed; use Execute when ready.' if record.get('discovery') else 'Proposal saved. Nothing executed; use Execute when ready.')
+        if response['messages'] and response['messages'][-1].get('python_plan_filename'):
+            record['finding'] = 'Custom calculation proposed. Review the operation before authorizing or executing it.'
+            with database(root, write=True) as connection:
+                _put(connection, record)
+            return _present(root, record)
         if (response.get('context_usage') or {}).get('model_request',{}).get('stage')=='inspection_clarification':
             record['finding']='Input clarification required. The current workflow is unchanged; nothing was dispatched.'
         if (response.get('context_usage') or {}).get('result_view'):

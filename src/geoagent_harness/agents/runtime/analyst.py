@@ -387,7 +387,16 @@ def run_session(root,message,directory,*,previous=None,model_client=None,max_sec
         from geoagent_harness.platform.model_gateway import ModelSettingsError
         if not isinstance(error,(ValueError,InterfaceApiError,ModelClientError,ModelSettingsError)):raise
         failure=failure or getattr(error,'code','analytical_request_failed');status='partial'
-        answer='File discovery and any completed calculations are preserved below. The analytical explanation could not finish ('+failure+'). No data was written or workflow changed. You can continue with a narrower question.'
+        calculation_recorded = any(
+            observation['tool'] == 'profile_table' and observation['result'].get('source_sha256')
+            for observation in observations
+        )
+        if calculation_recorded:
+            answer = ('The calculation completed, but the analytical response is incomplete (' + failure
+                      + '). Open Results to inspect the recorded calculation.')
+        else:
+            answer = ('The requested calculation did not complete (' + failure
+                      + '). File discovery and any completed source assessment are preserved below.')
     if any(j['status']=='failed' for j in journal) and not any(o['tool']=='profile_table' and o['result'].get('source_sha256') for o in observations):status='partial'
     if status == 'partial' and descriptive_profile is not None:
         answer='The full-file calculation completed. The model explanation is incomplete. Open the recorded analytical outcome for the verified results.'

@@ -21,7 +21,7 @@ FIXTURE = json.loads((ROOT / 'tests/architecture/r7_cli_contract.json').read_tex
 
 
 ADDED_COMMANDS = {'project-identity', 'protected-group-counts',
-                  'record-protected-csv-counts', 'read-protected-group-counts'}
+                  'record-protected-csv-counts', 'read-protected-group-counts', 'review-code-step', 'read-code-artifact'}
 
 
 def original_app():

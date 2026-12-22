@@ -1,3 +1,134 @@
+# Work resume — Phase 3 code-step preflight (2026-12-05)
+
+For the mixed-workflow bridge, use one registered CSV-producing operation.
+Its existing validator checks output bytes, row count, columns and source
+identity. The handoff must join the durable execution and validation records
+to the reviewed plan and producer step, then recheck the CSV digest before
+private staging. Reuse the existing review of materialized artifact digests
+for the Python step. Do not treat the bounded interface preview as a receipt.
+The current artifact resolver accepts Python-produced artifacts only.
+Studio's workflow action now rejects approval fields on read, review,
+reservation and execution calls at the shared service boundary.
+
+
+The owner passed full-file inspection in Studio. The follow-up returned
+`analytical_profile_failed`. A disposable run reproduced that code and
+recorded a Docker command failure. Docker was unavailable in this WSL
+distribution during the check. Studio now shows the recorded read
+failure above the collapsed evidence panel. The interface build passed.
+
+
+The full-file Studio browser rehearsal now has a real-data mode in
+`scripts/analytical_workflow_browser_check.mjs`. Set
+`ACTIONCHARTER_BROWSER_DIABETES_DIR` to the directory with the local CSV
+and codebook. The harness copies inputs into a disposable project, submits
+through Chromium, and waits for the recorded analytical status before
+opening Results. The explicit age/readmission grouping attempt returned
+`exploration_partial` with `model_timeout` after two model calls and two
+tool calls. The browser report gate and mixed-workflow resume remain open.
+The Phase 3 frontend typecheck and build passed. A temporary 45-second
+profile planning allowance also returned `model_timeout` after three model
+calls and two tool calls. The standard budget remains in use. Timeout
+messages now identify whether a calculation is available in Results or
+whether only discovery and assessment were recorded.
+
+The dispatch worktree is the Phase 3 integration candidate. It carries the
+current code-review and runtime implementations. The older recovery
+worktrees remain available for comparison. The candidate now includes the
+worker-lifecycle measurement script and decision from the lifecycle branch.
+The public README, its two Studio screenshots and capture script match
+the merged README PR #120. Phase 3 release details live in the showcase
+and runtime guides.
+
+Local integration is on `feat/p3-5-code-dispatch` in
+`tmp/p3-recovery/dispatch`. It includes recovered temporary staging and Docker
+acceptance work, operator code review and dispatch preflight. The recovered runtime
+passed 3,354 offline tests and five of five full-file Docker diabetes attempts
+with `qwen3:4b-instruct`. These results cover the analytical worker.
+The integrated branch passed 30 focused preflight, workspace and CLI checks.
+No model-written code was run. See [runtime abilities](../docs/product-direction/WORKFLOW_RUNTIME.md#code-dispatch-preflight).
+
+The owner selected fresh Docker runc per job for the laptop Python pilot.
+The synthetic code-worker acceptance now passes on Docker with bounded CSV
+transfer and independent structural rejection. The internal promoter now atomically retains verified outputs with provenance and
+checks named-run grants. The internal executor now requires worker exit and cleanup before publication.
+The approved Docker acceptance passed on the admitted local image. Content-free
+rejection receipts and trusted-context access actions are implemented. Next, wire
+Studio and MCP contexts and verify real-model proposals with the dependency image.
+The owner CLI can now stream a verified CSV through the shared read path. The combined full-suite attempt retained only
+its startup line, so this branch still needs a completed full result.
+
+Studio Results can discover retained verified code workspaces, inspect
+provenance and download a CSV through the shared reader. The Docker acceptance
+script still removes its temporary fixture project at exit. Next, prepare a
+retained disposable browser fixture, then qualify a model-proposed code step
+and scoped MCP reads. Phase 3 exit also requires verified resume, the governed
+document corpus, v2 benchmark evidence and the release rehearsal.
+
+The owner passed the synthetic Docker, CLI retrieval and stage-evidence
+checks. The normal Planner reply can now choose a bounded Python proposal when a
+registered skill cannot express the requested CSV calculation. Studio attaches
+review to that reply; no draft button, input field or filename entry is needed.
+The real Docker HTTP review/authorize/execute fixture passed separately.
+A complete owner-driven real-data browser run, MCP access, verified resume,
+corpus and benchmark closeout are still required.
+
+The custom lane now makes a compact method decision before drafting any code.
+The draft has no typed-operation grammar and no source rows. Studio shows
+both model stages. Real local `qwen3.5:4b` selected Python but timed out
+during drafting. `qwen3:4b-instruct` reached a saved proposal after the
+backend took ownership of the output filename, but the first exact
+proposal check failed. Owner-run browser acceptance and real-data
+analytical correctness remain open.
+
+The in-process MCP artifact reader now shares the Studio and CLI checks.
+Only a dedicated MCP instance composed with a trusted run context exposes
+the tool. Fixture parity covers granted access, denied unrelated reads,
+and refusal after the published bytes change. Owner-run Studio acceptance
+and verified resume are still open.
+
+Studio restores a reviewed reservation and checks its recovery status.
+An expired, unstarted reservation can receive a fresh explicit approval
+on the same run. Started or completed steps cannot use renewal to rerun.
+The next P3-7 slice is mixed-workflow restart and suspension, with
+evidence checks before continuing downstream steps.
+
+P3-7 internal Python DAG continuation can now stop at the next approval
+boundary and explicitly continue the next step after rechecking the verified
+prefix. The paused two-step fixture matched uninterrupted output bytes.
+Typed integration, artifact dependencies and multi-step Studio controls
+remain open.
+
+P3-7 now supports digest-bound row-count conditions in the internal Python
+runner. The fixture exercises taken and skipped paths and rejects altered
+count evidence. Mixed typed execution, promoted artifact inputs and Studio
+multi-step controls are still open.
+
+An internal Python step can now consume a digest-pinned, same-run CSV
+artifact from a verified upstream dependency. The real Docker two-step
+fixture passed and published count=2. The backend also supports one-hop dynamic review after the producer runs.
+The real Docker dynamic fixture paused for approval and published count=2.
+Studio now exposes preparation, per-step approval, and continuation for
+saved Python-only plans. The HTTP fixture verifies recovery of the same run,
+the produced-artifact review boundary, and duplicate dispatch rejection.
+The Studio build passed. Interactive Studio acceptance, mixed typed/Python
+execution, and multi-step Planner authoring remain open.
+
+The real-data baseline runner accepts `--data-dir` so a Phase 3 worktree
+can use the original local CSV and codebook. It copies both into a temporary
+project and uses loopback Ollama. Run one Docker attempt with
+`PYTHONPATH=src .venv/bin/python scripts/real_data_tests/diabetes_phase2_acceptance.py --data-dir ../../../data/input/test --attempts 1`
+from the Phase 3 worktree. This baseline exercises the existing conversation,
+report and analytical worker services. One rehearsal completed on the full
+101,766 rows with qwen3:4b-instruct and Docker in 49.19 seconds. The follow-up
+recorded two model calls and three tool calls. Adding `--http-turns` sends
+both turns through Studio's `/api/v1/planner/submit` route with inspection on
+send disabled. That rehearsal passed on the full file in 50.72 seconds
+with two follow-up model calls and three tool calls. Execution and report
+checks in this rehearsal use the shared run service directly.
+Phase 3 acceptance also requires
+a fresh Studio conversation and verified interruption and resume.
+
 # Work resume — Phase 2 closeout and Phase 3 entry (2026-12-04)
 
 The [Phase 2 closeout](../docs/PHASE_2_CLOSEOUT.md) records all owner checks,

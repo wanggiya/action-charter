@@ -58,3 +58,14 @@ def test_workflow_stream_emits_invalidation_without_record_contents(monkeypatch,
     )
     progress.stream_workflow_progress(handler, tmp_path, 'fixture')
     assert stream.getvalue() == b'data: {"stage": "updated"}\n\n' * 3
+
+
+def test_python_submission_progress_reports_each_model_stage():
+    from geoagent_harness.apps.http.progress import _stage
+
+    submission = 'a' * 32
+    turn = {'kind': 'turn', 'submission_id': submission, 'status': 'started'}
+    call = {'kind': 'call', 'submission_id': submission, 'status': 'started', 'role': 'planner'}
+    for phase in ('python_method_selection', 'python_code_draft', 'python_code_correction'):
+        assert _stage([turn, call | {'phase': phase}], submission) == phase
+    assert _stage([turn | {'status': 'failed', 'error_code': 'model_timeout'}, call], submission) == 'model_timeout'

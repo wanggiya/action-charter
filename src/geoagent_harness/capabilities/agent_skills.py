@@ -131,3 +131,13 @@ def select(message, *, available, known_operations, focused_operations, cards=()
                'selected':selected,'omitted':omitted,'bytes':len(json.dumps(items,separators=(',',':')).encode()) if items else 0,
                'authority_granted':False}
     return items, receipt
+
+
+
+def sandbox_python_guidance():
+    """Offer the reviewed method only to the explicitly scoped Python planner."""
+    try:
+        _, body = _read(_builtin_root(), 'sandbox-python-step', '7c014fe35c74798214d926bc0fa596cd60991e3ccb4b31ff3b96b3105afb4344', set())
+    except (ValueError, OSError, UnicodeError, RecursionError):
+        return None
+    return body

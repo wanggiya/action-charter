@@ -35,7 +35,7 @@ function WorkspaceShell({studio}:{studio:boolean}) {
  return <WorkspaceContextProvider value={value}><main className={`app-shell ${advancedOpen ? "advanced-open" : ""}`} data-studio-theme={studio?studioTheme:undefined} data-button-style={studio?undefined:appearance.buttonStyle} data-filled-text={studio?undefined:appearance.filledText}>
  <WorkspaceHeader studioData={studioData} setStudioData={setStudioData} studioTheme={studio?studioTheme:undefined} onToggleStudioTheme={()=>setStudioTheme(theme=>theme==="light"?"dark":"light")}/>
  <SettingsWorkspace/>
- <SavedRecordsWorkspace/>
+ <SavedRecordsWorkspace studio={studio}/>
  <AdvancedWorkspace/>
  <div className={`workspace ${studio&&studioData?"studio-data-page":""} ${intentOpen || textPlannerOpen ? "intent-open" : ""} ${textPlannerOpen ? "text-planner-open" : ""} ${rightPanelOpen ? "right-panel-open" : ""} ${outcomeOpen ? "outcome-page" : ""} ${inspectorClosed ? "inspector-closed" : ""}`}>
   <PlannerWorkspace studio={studio}/>

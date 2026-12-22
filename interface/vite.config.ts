@@ -21,7 +21,23 @@ export default defineConfig(({ mode }) => {
       },
     }],
     server: {
-      proxy: { "/api": `http://127.0.0.1:${apiPort}` },
+      proxy: {
+        "/api": {
+          target: `http://127.0.0.1:${apiPort}`,
+          configure(proxy) {
+            proxy.on("error", (_error, _request, response) => {
+              if (!("writeHead" in response) || response.headersSent || response.writableEnded) return;
+              response.writeHead(502, {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "no-store",
+              });
+              response.end(JSON.stringify({
+                error: `Studio could not reach the ActionCharter API on port ${apiPort}. Check that the API launcher is running and uses this port.`,
+              }));
+            });
+          },
+        },
+      },
     },
   };
 });

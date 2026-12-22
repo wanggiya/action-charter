@@ -79,6 +79,13 @@ def test_tool_failure_and_timeout_keep_evidence_no_retry(data):
     result=run_session(data,'Explore data/input/test','test',model_client=timed)
     assert result['status']=='partial' and result['failure_code']=='model_timeout'
     assert len(timed.requests)==2 and len(result['observations'])==2
+    assert 'calculation did not complete' in result['message']
+
+    timed = Client(assessment(), profile(), ModelClientError.timeout())
+    result = run_session(data, 'Explore data/input/test', 'test', model_client=timed)
+    assert result['status'] == 'partial' and result['failure_code'] == 'model_timeout'
+    assert 'Open Results' in result['message']
+    assert result['observations'][-1]['result']['source_sha256']
 
 
 def test_sample_is_not_certified_and_no_write_tools_exist(data):

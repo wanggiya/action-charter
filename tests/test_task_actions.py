@@ -77,18 +77,21 @@ def client(project):
         thread.join()
 
 
+NATIVE_ONLY_SERVICES = {'model_providers', 'code_artifact_access', 'code_dispatch', 'code_resume', 'code_workflow_resume', 'code_step_review', 'draft_code_step', 'studio_code_step', 'studio_code_workflow'}
+
+
 @pytest.mark.parametrize('module', SERVICES)
 def test_legacy_services_are_identical_shared_modules(module):
     namespace = 'mcp_server' if module in {'approved_recipe', 'approved_workflow', 'data_tools'} else 'interface_api'
     legacy = 'tools' if module == 'data_tools' else module
     path = f'geoagent_harness.{namespace}.{legacy}'
     retired = json.loads((SOURCE / 'tests/architecture/r11_compatibility.json').read_text())['retired']
-    if module == 'model_providers':
-        # M1 is native-only: never create or retire an adapter that did not exist.
+    if module in NATIVE_ONLY_SERVICES:
+        # These services were created after the legacy adapters were retired.
         assert path not in retired
         native = import_module(f'geoagent_harness.task_actions.{module}')
         assert Path(native.__file__).resolve() == (
-            SOURCE / 'src/geoagent_harness/task_actions/model_providers.py').resolve()
+            SOURCE / f'src/geoagent_harness/task_actions/{module}.py').resolve()
         with pytest.raises(ModuleNotFoundError):
             import_module(path)
         return

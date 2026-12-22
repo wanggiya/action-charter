@@ -654,7 +654,13 @@ export async function boundedJson(response: Response): Promise<unknown> {
   if (declaredLength > MAX_INTERFACE_RESPONSE_BYTES) throw new Error("interface response is too large");
   const text = await response.text();
   if (new TextEncoder().encode(text).byteLength > MAX_INTERFACE_RESPONSE_BYTES) throw new Error("interface response is too large");
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const problem = text.trim() ? "invalid JSON" : "an empty response";
+    throw new Error(`ActionCharter API returned ${problem} (HTTP ${response.status}). Check the API and frontend launcher logs.`);
+  }
 }
 
 export async function loadApiRecipeTemplates(): Promise<RecipeTemplate[]> {

@@ -29,7 +29,7 @@ export function PlannerWorkspace({studio=false}:{studio?:boolean}) {
   window.addEventListener('actioncharter:planner-compose-message',openPlannerForDraft);
   return ()=>window.removeEventListener('actioncharter:planner-compose-message',openPlannerForDraft);
  },[setOutcomeOpen,setIntentOpen,setTextPlannerOpen]);
- return <><TextPlanner viewedHistoryEntry={graphSelection === 'chat-history' ? historicalRecord?.entry.id : undefined} onConversationChange={setConversationId} onHistoryCurrent={returnFromHistory} onHistoryOpen={item=>{
+ return <><TextPlanner studio={studio} viewedHistoryEntry={graphSelection === 'chat-history' ? historicalRecord?.entry.id : undefined} onConversationChange={setConversationId} onHistoryCurrent={returnFromHistory} onHistoryOpen={item=>{
         if(graphSelection!=='chat-history')historyReturnRef.current={graph:graphSelection,selected:selectedId,inspectorClosed};
         if(studio)setTextPlannerOpen(false);
         setHistoricalRecord(item);setGraphSelection('chat-history');setOutcomeOpen(Boolean(item.run||item.analytical_session&&['analysis','view'].includes(item.entry.kind)));setWorkflowReviewOpen(false);setExecutionInventoryOpen(false);setRunPanelOpen(false);setInspectorClosed(false);setSelectedId(item.analytical_session&&['analysis','view'].includes(item.entry.kind)?'analytical_summary':'planned_planner');

@@ -21,6 +21,8 @@ def _stage(records, submission_id):
         return 'request_finished' if turn['status'] == 'completed' else 'planning_failed'
     call = next((row for row in matching if row.get('kind') == 'call' and row.get('status') == 'started'), None)
     if call:
+        if call.get('role') == 'planner' and call.get('phase') in {'python_method_selection', 'python_code_draft', 'python_code_correction'}:
+            return call['phase']
         return ('waiting_for_correction' if call.get('role') == 'planner'
                 and 'correction' in (call.get('phase') or '') else 'waiting_for_model')
     return 'processing' if turn else 'submitting'
