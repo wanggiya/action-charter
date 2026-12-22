@@ -66,6 +66,7 @@ def _history(entries, enabled):
     shortened = False
     for entry in reversed(entries[-12:] if enabled else []):
         item = redact_value(entry.model_dump())
+        item.pop("python_plan_filename", None)
         text = item['content']
         item['content'] = text[:1000]
         item['content_truncated'] = len(text) > 1000
@@ -102,6 +103,7 @@ class TurnRequest(BaseModel):
 
 
 from geoagent_harness.task_actions.exploration_contracts import ResultViewSpec, ResultViewReply
+from geoagent_harness.task_actions.draft_code_step import PythonDraft, save_python_proposal
 
 
 class Reply(BaseModel):
@@ -135,12 +137,17 @@ class AcquisitionReply(Reply):
     capability_request: CapabilityProposal | None = None
 
 
+class PythonPlanningReply(Reply):
+    python_step: PythonDraft | None = None
+
+
 class Entry(BaseModel):
     model_config = ConfigDict(extra='forbid')
     role: Literal['user', 'assistant']
     content: str = Field(min_length=1, max_length=8000)
     selected_skill_ids: list[str] | None = Field(default=None, max_length=64)
     plan_skill_ids: list[str] | None = Field(default=None, max_length=64)
+    python_plan_filename: str | None = Field(default=None, pattern=r'^python-draft\.[a-f0-9]{32}\.json$')
     task_id: str | None = Field(default=None, pattern=r'^[a-f0-9]{32}$')
     conversation_id: str | None = Field(default=None, pattern=r'^[a-f0-9]{32}$')
 
@@ -1005,6 +1012,17 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             system['required_json_schema']['$defs']['PlanStep']['properties']['skill']['enum']=['inspect_csv']
             if 'schema_scope_note' in system:
                 system['schema_scope_note']='This turn requests inspect_csv only. Other capabilities remain available for new requests.'
+        worker_image = os.environ.get('ACTIONCHARTER_CODE_WORKER_IMAGE')
+        python_source = None
+        from geoagent_harness.capabilities.agent_skills import sandbox_python_guidance
+        if (worker_image and reply_type is Reply and len(explicit_sources) == 1 and not selected
+                and not (inspection_skill or inspection_generation or field_guidance_intent or view_intent or text_gap)
+                and explicit_sources[0].lower().endswith('.csv')):
+            from geoagent_harness.platform.storage.protected_sources import protected_source_digest
+
+            guidance = sandbox_python_guidance()
+            if guidance and protected_source_digest(root, explicit_sources[0]) is None:
+                python_source = explicit_sources[0]
         model_request.messages = [ChatMessage(role='system', content=json.dumps(system, separators=(',', ':'))), ChatMessage(role='user', content=json.dumps({
             'initial_request': redact_text(task_messages[0].content)[:1000] if task_messages and request.use_history else None,
             'active_task': {'task_id': state.active_task_id, 'title': state.task_title} if state.active_task_id else None,
@@ -1306,6 +1324,11 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
         proposed = None
         previous_findings = []
         gate_bindings = []
+        python_plan_filename = None
+        allow_python_routing = python_source and not any((
+            base, recent, helper_note, selected_method, request.successful_method_id,
+            step_sequence, requested_statistics, complete_description,
+        ))
         for attempt in range(2):
             proposed = None
             prompt_bytes = _check_prompt(model_request)
@@ -1324,15 +1347,40 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
             diagnostics={'planner_contract':PLANNER_CONTRACT_REVISION,'stage':('field_guidance' if not attempt else 'field_guidance_correction') if field_guidance_intent else ('planner_generation' if not attempt else 'planner_correction'),'prompt_bytes':prompt_bytes,'supplied_schema_count':len(system['operation_argument_schemas']),'available_operation_count':len(available),'retrieved_method_count':successful_receipt['count'], 'response_schema_bytes':len(json.dumps(model_request.response_schema,separators=(',',':')).encode()) if model_request.response_schema else 0}
             diagnostics['prompt_profile']=json.loads(model_request.messages[0].content).get('prompt_profile','general')
             try:
-                if local_explanation:
+                python_choice = None
+                if allow_python_routing and attempt == 0:
+                    from geoagent_harness.agents.roles.planner.python_proposal import plan_python_if_needed
+
+                    python_choice = plan_python_if_needed(
+                        client, message=pack.original_request, source=python_source,
+                        operations=available, guidance=guidance, budget=discovery_session.budget,
+                        check_prompt=_check_prompt, diagnostics=diagnostics,
+                    )
+                if python_choice is not None:
+                    draft, generated = python_choice
+                    result = generated.model_copy(update={'content': PythonPlanningReply(
+                        message="I proposed a custom calculation. Review the code and output contract before execution.",
+                        python_step=draft,
+                    ).model_dump_json()})
+                elif local_explanation:
                     from geoagent_harness.platform.model_gateway.schemas import ModelResult
                     result=ModelResult(model='recorded-evidence-service',content=json.dumps({'message':'Recorded evidence','plan':None,'result_view':local_explanation}))
                     diagnostics.update(stage='recorded_evidence',prompt_bytes=0,model_calls=0,supplied_schema_count=0,response_schema_bytes=0)
                     recent=[];omitted=len(task_messages);helper_note=None
                     helper_receipt={'contract_version':'1.0','status':'not_used_recorded_evidence','evidence_kind':'validated_plan_only','model_calls':0}
                 else:
+                    if allow_python_routing and attempt == 0:
+                        diagnostics.update(stage='planner_generation', supplied_schema_count=len(supplied_schemas))
                     result = discovery_session.complete(client,model_request,parse=reply_type.model_validate_json,query=discovery_query,check_prompt=_check_prompt,diagnostics=diagnostics,prepare_request=prepare_reuse_contract)
             except ValueError as error:
+                if diagnostics['stage'] in {'python_method_selection', 'python_code_draft', 'python_code_correction'}:
+                    findings = _schema_findings(error) if isinstance(error, ValidationError) else [
+                        redact_text(str(error))[:300],
+                    ]
+                    failure = PlannerAgentError('Planner returned an invalid custom calculation proposal',
+                                                findings=findings)
+                    failure.planner_diagnostics = diagnostics
+                    raise failure from error
                 raise PlannerAgentError('Planner recipe discovery was invalid or exceeded its bounded budget',findings=['Use at most two read-only discovery requests, then return a final workflow or concrete missing-input question.']) from error
             except ModelClientError as error:
                 if not hasattr(error,'planner_diagnostics'):error.planner_diagnostics={**diagnostics,'elapsed_seconds':round(monotonic()-started,3)}
@@ -1345,7 +1393,7 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                 if result.finish_reason == 'length':
                     raise TruncatedModelReply('The model stopped at its output-token limit; no partial workflow was accepted.')
                 try:
-                    reply = reply_type.model_validate_json(result.content)
+                    reply = (PythonPlanningReply if python_choice is not None else reply_type).model_validate_json(result.content)
                 except ValidationError as reply_error:
                     # Compatibility with the old Planner's closed plan-only schema.
                     # No coercion, arbitrary envelope extraction or gate relaxation.
@@ -1354,9 +1402,15 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                     except ValidationError:
                         raise reply_error
                     reply = Reply(message=legacy_plan.summary, plan=legacy_plan)
+                python_step = getattr(reply, 'python_step', None)
+                if python_step is not None:
+                    if (not python_source or complete_description or step_sequence or reply.plan is not None
+                            or reply.recipe_uses or reply.recipe_discovery or reply.workflow_action
+                            or reply.result_view or reply.reused_recipe_ids):
+                        raise PlannerPolicyError('Use registered operations for this request; Python cannot replace the required workflow')
                 if reply.plan is None and _defers_schema_repair(reply.message):
                     raise SchemaRepairDeferral('The model returned a schema-repair promise instead of the requested workflow; this is not a request for missing user data.')
-                if reply.plan is None and not reply.recipe_uses and not reply.workflow_action:
+                if reply.plan is None and not reply.recipe_uses and not reply.workflow_action and python_step is None:
                     if complete_description:raise RequestedOperationOmission('This complete descriptive request has a registered table reader, source and explicit fields. Return its typed proposal; no conversion recipe or repeated source input is needed. Runtime validation still applies; nothing executed.')
                     if line_mask_paths or line_source is not None:
                         raise RequestedOperationOmission(
@@ -1554,8 +1608,19 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                 reuse_receipt=[{'id':key,'name':sources[key]['name'],'basis':'Planner adaptation claim; new workflow requires independent validation'} for key in claimed]
                 if reuse_receipt:
                     reply.message += '\nAdapted from: '+ '; '.join(item['name'] for item in reuse_receipt)
+                if python_step is not None:
+                    draft = save_python_proposal(
+                        root, pack.original_request, python_source, python_step,
+                        worker_image=worker_image, model=result.model,
+                    )
+                    python_plan_filename = draft['plan_filename']
                 break
             except (ValidationError, PlannerPolicyError, InterfaceApiError, ValueError) as error:
+                if python_choice is not None:
+                    failure = PlannerAgentError('Custom calculation could not be bound to the reviewed inputs',
+                                                findings=['Check the input scope and bounded CSV output contract.'])
+                    failure.planner_diagnostics = diagnostics
+                    raise failure from error
                 if isinstance(error, TruncatedModelReply):
                     findings = [str(error)]
                     kind = 'output_truncated'
@@ -1685,7 +1750,7 @@ def _conversation_turn(request: TurnRequest, *, project_root: Path, model_client
                 groups=', '.join(statistics.get('by',[])) or 'no grouping'
                 selection_text=' '.join(f'{key}: {value}.' for key,value in selection.items() if value is not None)
                 reply.message=f"Proposed descriptive statistics for {', '.join(statistics['columns'])}, grouped by {groups}, from {arguments['path']}. {selection_text} Missing policy: {statistics.get('missing_policy','error')}. Nothing executed. Review the workflow, then use Execute."
-            state.messages.extend([Entry(role='user', content=pack.original_request, selected_skill_ids=selected, task_id=state.active_task_id, conversation_id=request.conversation_id if state.active_task_id else None), Entry(role='assistant', content=redact_text(reply.message)[:8000], plan_skill_ids=list(dict.fromkeys(step.skill for step in (proposed or base).plan.steps)) if (proposed or base) else [], task_id=state.active_task_id, conversation_id=request.conversation_id if state.active_task_id else None)])
+            state.messages.extend([Entry(role='user', content=pack.original_request, selected_skill_ids=selected, task_id=state.active_task_id, conversation_id=request.conversation_id if state.active_task_id else None), Entry(role='assistant', content=redact_text(reply.message)[:8000], python_plan_filename=python_plan_filename, plan_skill_ids=list(dict.fromkeys(step.skill for step in (proposed or base).plan.steps)) if (proposed or base) else [], task_id=state.active_task_id, conversation_id=request.conversation_id if state.active_task_id else None)])
             state.capability_candidate=capability_candidate
             if capability_candidate and capability_candidate.get('candidate_sha256'):
                 from geoagent_harness.agents.roles.planner.acquisition import remember

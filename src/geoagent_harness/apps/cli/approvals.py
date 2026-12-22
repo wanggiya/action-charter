@@ -285,3 +285,57 @@ def verify_plan_approval_command(
 
     if not verification.approved:
         raise typer.Exit(code=1)
+
+
+def review_code_step_command(
+    plan_filename: str,
+    step_id: str,
+    worker_image: Annotated[str, typer.Option('--worker-image', help='Exact pinned image the operator admits.')],
+    project_root: Annotated[Path, typer.Option('--project-root')] = Path('.'),
+    confirm_plan: Annotated[str | None, typer.Option('--confirm-plan')] = None,
+    confirm_review: Annotated[str | None, typer.Option('--confirm-review')] = None,
+    approver: Annotated[str | None, typer.Option('--approver')] = None,
+    reason: Annotated[str | None, typer.Option('--reason')] = None,
+) -> None:
+    """Review a saved Python proposal and optionally authorize its exact digest."""
+
+    from geoagent_harness.contracts.errors import TaskActionError
+    from geoagent_harness.core.policy.approvals import ApprovalError
+    from geoagent_harness.task_actions.code_step_review import code_step_review
+
+    try:
+        result = code_step_review(
+            project_root, plan_filename, step_id, worker_image=worker_image,
+            confirmed_plan_sha256=confirm_plan, confirmed_review_sha256=confirm_review,
+            approver=approver, reason=reason,
+        )
+    except (ApprovalError, OSError, TaskActionError, ValueError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error
+    typer.echo(json.dumps(result, indent=2))
+
+
+def read_code_artifact_command(
+    owner_run_id: str,
+    step_id: str,
+    name: str,
+    project_root: Annotated[Path, typer.Option('--project-root')] = Path('.'),
+) -> None:
+    """Stream a verified CSV from the project owner's local workspace."""
+
+    from shutil import copyfileobj
+
+    from geoagent_harness.contracts.errors import TaskActionError
+    from geoagent_harness.contracts.task_context import RunContext
+    from geoagent_harness.platform.storage.contracts import RepositoryError
+    from geoagent_harness.task_actions.code_artifact_access import read_verified_artifact
+
+    try:
+        # This local command operates with the workspace owner's filesystem access.
+        # Remote and agent callers must supply their own authenticated run context.
+        context = RunContext(str(project_root.resolve(strict=True)), run_id=owner_run_id, trigger='cli')
+        with read_verified_artifact(context, owner_run_id, step_id, name) as artifact:
+            copyfileobj(artifact, typer.get_binary_stream('stdout'), length=65536)
+    except (OSError, RepositoryError, TaskActionError, ValueError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error

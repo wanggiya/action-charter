@@ -13,6 +13,9 @@ from dataclasses import replace
 from geoagent_harness.core.execution.actions import task_entrypoint
 from geoagent_harness.platform.execution_services import execution_services, using_execution_services
 from geoagent_harness.contracts.statistics import StatisticsSpec, RegressionSpec
+from geoagent_harness.contracts.task_context import Actor, RunContext
+from geoagent_harness.platform.action_context import ActionFrame, RunState, current_action, using_action_frame
+from geoagent_harness.contracts.run_workspace import RunId, StepId
 from mcp.server.transport_security import (
     TransportSecuritySettings,
 )
@@ -26,17 +29,27 @@ from geoagent_harness.task_actions.approved_recipe import run_approved_recipe
 
 class _ContextMCP(FastMCP):
     """Bind every fixed MCP ingress, including legacy operation aliases."""
+    artifact_frame: ActionFrame | None = None
+
     def tool(self, *args, **kwargs):
         register=super().tool(*args, **kwargs)
         # MCP already has a writable trace mount in the read-only tools image.
         # Keep this ledger separate from host/controller source-path identities.
         profile=replace(execution_services(),audit_namespace='mcp')
         def decorate(function):
+            frame = self.artifact_frame if function.__name__ == 'read_code_artifact' else None
             admitted=task_entrypoint(function, trigger='mcp',
-                audit=function.__name__ not in {'health_check','list_operation_contracts','workflow_report'})
+                audit=function.__name__ not in {'health_check','list_operation_contracts','workflow_report','read_code_artifact'})
             @wraps(admitted)
             def invoke(*values, **options):
                 with using_execution_services(profile):
+                    if frame is not None:
+                        active = current_action()
+                        if active is not None and active.run != frame.run:
+                            raise ValueError('Verified artifact is unavailable to this MCP scope')
+                        if active is None:
+                            with using_action_frame(frame):
+                                return admitted(*values, **options)
                     return admitted(*values, **options)
             return register(invoke)
         return decorate
@@ -44,6 +57,7 @@ class _ContextMCP(FastMCP):
 
 def create_mcp_server(
     settings: MCPTransportSettings | None = None,
+    *, artifact_reader: RunContext | None = None,
 ) -> FastMCP:
     """Create the server with fixed tools and transport policy."""
 
@@ -70,6 +84,35 @@ def create_mcp_server(
             ],
         ),
     )
+
+    if artifact_reader is not None:
+        if not isinstance(artifact_reader, RunContext) or artifact_reader.trigger != 'mcp':
+            raise ValueError('Artifact access requires a trusted MCP run context')
+        server.artifact_frame = ActionFrame(
+            Actor(), artifact_reader,
+            RunState(execution_services().clock.monotonic()),
+        )
+
+        @server.tool()
+        def read_code_artifact(owner_run_id: RunId, step_id: StepId, name: str) -> dict:
+            """Read one small, verified CSV granted to this MCP session's bound run."""
+            from geoagent_harness.platform.storage.contracts import RepositoryError
+            from geoagent_harness.task_actions.code_artifact_access import read_verified_artifact
+
+            active = current_action()
+            if active is None or active.run != artifact_reader:
+                raise ValueError('Verified artifact is unavailable to this MCP scope')
+            try:
+                with read_verified_artifact(active.run, owner_run_id, step_id, name) as file:
+                    data = file.read(32769)
+            except (OSError, RepositoryError, ValueError):
+                raise ValueError('Verified artifact is unavailable to this MCP scope') from None
+            if len(data) > 32768:
+                raise ValueError('Artifact exceeds the MCP response limit')
+            from hashlib import sha256
+
+            return {'name': name, 'size_bytes': len(data), 'sha256': sha256(data).hexdigest(),
+                    'csv': data.decode('utf-8')}
 
     @server.tool()
     def health_check() -> dict:

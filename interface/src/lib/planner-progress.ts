@@ -57,6 +57,11 @@ export function submissionStage(rows: Row[], submissionId: string) {
     return turn.error_code === 'model_timeout' ? 'Model request timed out' : 'Planning failed';
   }
   const waiting = matching.find(row => row.kind === 'call' && row.status === 'started');
+  if (waiting?.role === 'planner') {
+    if (waiting.phase === 'python_method_selection') return 'Choosing how to perform the calculation';
+    if (waiting.phase === 'python_code_draft') return 'Drafting custom code for review';
+    if (waiting.phase === 'python_code_correction') return 'Correcting the draft before review';
+  }
   if (waiting) return waiting.role === 'planner' && waiting.phase?.includes('correction') ?
     'Waiting for a corrected plan' : 'Waiting for a model response';
   return turn ? 'Processing request' : null;

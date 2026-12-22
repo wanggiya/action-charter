@@ -90,3 +90,30 @@ class DockerProfileRuntime:
                         for stream in (process.stdin, process.stdout, process.stderr):
                             if not stream.closed:
                                 stream.close()
+
+
+def resolve_code_image(reference):
+    """Resolve the admitted code image from local Docker metadata."""
+    import re
+
+    from geoagent_harness.contracts.code_step import CODE_IMAGE_PATTERN
+
+    if not re.fullmatch(CODE_IMAGE_PATTERN, reference):
+        raise SandboxError('An exact code worker image digest is required')
+    try:
+        records = json.loads(docker('image', 'inspect', reference))
+        record, = records
+        image_id = record['Id']
+        digests = record.get('RepoDigests') or []
+        labels = (record.get('Config') or {}).get('Labels') or {}
+        pinned = image_id == reference if reference.startswith('sha256:') else (
+            isinstance(digests, list) and reference in digests
+        )
+        if (pinned and isinstance(image_id, str) and re.fullmatch(r'sha256:[a-f0-9]{64}', image_id)
+                and labels.get('org.actioncharter.worker.protocol') == 'sandbox-python-v1'):
+            return image_id
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        if isinstance(error, SandboxError):
+            raise
+        raise SandboxError('Code worker image metadata is invalid') from error
+    raise SandboxError('Local code worker image does not match the admitted digest')

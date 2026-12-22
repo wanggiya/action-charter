@@ -1,12 +1,14 @@
 // Isolated real API/worker journey. Ollama discovery is a local HTTP fixture.
 import {createServer} from 'node:http';
 import {execFileSync,spawn} from 'node:child_process';
-import {mkdtemp,readFile,writeFile,mkdir,rm,utimes,readdir} from 'node:fs/promises';
+import {copyFile,mkdtemp,readFile,writeFile,mkdir,rm,utimes,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,dirname,extname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const diabetesDir=process.env.ACTIONCHARTER_BROWSER_DIABETES_DIR;
+const diabetesModel=process.env.ACTIONCHARTER_BROWSER_MODEL ?? 'qwen3:4b-instruct';
 const root=await mkdtemp(resolve(tmpdir(),'actioncharter-analysis-'));
 const stateRoot=process.env.ACTIONCHARTER_TEST_RELOCATED_STATE?resolve(root,'.actioncharter-state'):root;
 if(stateRoot!==root)await writeFile(resolve(root,'actioncharter.workspace.json'),JSON.stringify({version:1,state_root:stateRoot}));
@@ -18,7 +20,7 @@ const stableProjectId=process.env.ACTIONCHARTER_TEST_STABLE_IDENTITY?await new P
   proc.on('error',reject);proc.on('exit',status=>{if(status!==0){reject(new Error(error));return;}try{done(JSON.parse(output).project_id);}catch(e){reject(e);}});
  },reject);
 }):null;
-process.env.PLAYWRIGHT_BROWSERS_PATH=resolve(repo,'interface/.playwright-browsers');
+process.env.PLAYWRIGHT_BROWSERS_PATH??=resolve(repo,'interface/.playwright-browsers');
 process.env.LD_LIBRARY_PATH=[resolve(repo,'interface/.browser-system-libs/runtime/usr/lib',process.arch==='arm64'?'aarch64-linux-gnu':'x86_64-linux-gnu'),process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
 const {chromium}=await import(pathToFileURL(resolve(repo,'interface/node_modules/playwright/index.mjs')).href);
 let child,browser,apiPort,chartChat,page;const errors=[],calls=[],providerCalls=[],failedResponses=[];
@@ -38,7 +40,7 @@ const frontend=createServer(async(req,res)=>{try{
 await new Promise(done=>frontend.listen(0,'127.0.0.1',done));
 const origin=`http://127.0.0.1:${frontend.address().port}`;
 try{
- child=spawn(resolve(repo,'.venv/bin/python'),[resolve(repo,'scripts/checkpoint24_fixture_api.py'),'--root',root,'--planning-task-fixture','--analytical-fixture','--statistics-fixture'],{cwd:repo,env:{...process.env,PYTHONPATH:resolve(repo,'src'),MODEL_NAME:'fixture:small',MODEL_BASE_URL:`http://127.0.0.1:${models.address().port}/v1`,ENABLE_WRITE_TOOLS:'false',POSTGRES_HOST:'127.0.0.1',POSTGRES_PORT:'1',GEOSERVER_BASE_URL:'http://127.0.0.1:1',INTERFACE_FRONTEND_ORIGIN:origin}});
+ child=spawn(resolve(repo,'.venv/bin/python'),[resolve(repo,'scripts/checkpoint24_fixture_api.py'),'--root',root,...(diabetesDir?[]:['--planning-task-fixture','--analytical-fixture','--statistics-fixture'])],{cwd:repo,env:{...process.env,PYTHONPATH:resolve(repo,'src'),MODEL_NAME:diabetesDir?diabetesModel:'fixture:small',MODEL_BASE_URL:diabetesDir?'http://127.0.0.1:11434/v1':`http://127.0.0.1:${models.address().port}/v1`,...(diabetesDir?{ACTIONCHARTER_ANALYTICAL_RUNTIME:'docker',MODEL_REASONING_EFFORT:'none',MODEL_TIMEOUT_SECONDS:'45',MODEL_MAX_TOKENS:'1200'}:{}),ENABLE_WRITE_TOOLS:'false',POSTGRES_HOST:'127.0.0.1',POSTGRES_PORT:'1',GEOSERVER_BASE_URL:'http://127.0.0.1:1',INTERFACE_FRONTEND_ORIGIN:origin}});
  let stderr='';child.stderr.on('data',d=>stderr+=d);
  apiPort=await new Promise((done,reject)=>{let output='';const timer=setTimeout(()=>reject(new Error(stderr)),20000);child.stdout.on('data',d=>{output+=d;if(output.includes('\n')){clearTimeout(timer);done(JSON.parse(output.split('\n')[0]).port);}});child.on('exit',code=>{clearTimeout(timer);reject(new Error(`API exit ${code}: ${stderr}`));});});
  await mkdir(resolve(root,'data/input/test'),{recursive:true});
@@ -51,7 +53,34 @@ try{
  page=await browser.newPage({viewport:{width:1600,height:1000}});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  page.setDefaultTimeout(15000);
- if(process.argv.includes('--protected-release')){
+ if(diabetesDir){
+  for(const name of ['diabetic_data.csv','IDS_mapping.csv']){
+   await copyFile(resolve(diabetesDir,name),resolve(root,'data/input/test',name));
+  }
+  await page.goto(origin+'/?ui=studio');
+  await page.getByRole('button',{name:'Ask',exact:true}).click();
+  await page.getByRole('textbox',{name:'Message Planner'}).fill(
+   'Explore data/input/test/diabetic_data.csv. Use profile_table on the full file. Group by age and readmitted with no filters. Report encounter counts and limitations. No writes.');
+  const submitted=page.waitForResponse(response=>response.url().endsWith('/api/v1/planner/submit')
+   && response.request().method()==='POST',{timeout:110000});
+  await page.locator('.planner-composer button[type=submit]').click();
+  const response=await submitted;
+  assert.equal(response.status(),200,'Planner submission HTTP status');
+  const envelope=await response.json();
+  const analysis=envelope.conversation?.analytical_session;
+  assert.equal(analysis?.status,'completed',JSON.stringify({
+   submissionStatus:envelope.submission?.status, failureCode:analysis?.failure_code,
+   modelCalls:analysis?.model_calls, toolCalls:analysis?.tool_calls,
+  }));
+  await page.getByRole('button',{name:'Results',exact:true}).click();
+  const panel=page.getByRole('complementary',{name:'Analytical outcome',exact:true});
+  await panel.getByRole('tab',{name:'Report',exact:true}).click({timeout:120000});
+  await panel.getByRole('heading',{name:'Recorded calculation'}).waitFor();
+  await panel.getByText(/101,766 matching \/ 101,766 source records/).first().waitFor();
+  await panel.getByRole('heading',{name:'Interpretation and limitations'}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({status:'passed',model:diabetesModel,runtime:'docker',sourceRows:101766,studioReport:true}));
+ }else if(process.argv.includes('--protected-release')){
   const fixtureSource=(a,b)=>'band\n'+('Small cohort\n'.repeat(a))+('Second cohort\n'.repeat(b));
   await writeFile(resolve(root,'data/input/withheld.csv'),fixtureSource(10,12));
   await writeFile(resolve(root,'data/input/released.csv'),fixtureSource(11,12));
@@ -1009,6 +1038,6 @@ try{
  }
  console.log(JSON.stringify({status:'passed',relocatedState:stateRoot!==root,stableIdentity:Boolean(stableProjectId),pageErrors:errors,modelDiscovery:providerCalls.length,authorizationCalls:calls.filter(c=>c.url.includes('/authorize')).length,isolatedRoot:true}));
  }
-}catch(error){console.error(error);console.error(JSON.stringify({lastCalls:calls.filter(c=>!c.url.includes('/write-policy')).slice(-10),errors,failedResponses:failedResponses.slice(-8)}));if(page){try{console.error((await page.locator('body').innerText()).slice(-7000));await page.screenshot({path:'/tmp/actioncharter-analytical-failure.png'});}catch{}}
+}catch(error){console.error(error);if(!diabetesDir)console.error(JSON.stringify({lastCalls:calls.filter(c=>!c.url.includes('/write-policy')).slice(-10),errors,failedResponses:failedResponses.slice(-8)}));if(page&&!diabetesDir){try{console.error((await page.locator('body').innerText()).slice(-7000));await page.screenshot({path:'/tmp/actioncharter-analytical-failure.png'});}catch{}}
  if(apiPort){try{const response=await fetch(`http://127.0.0.1:${apiPort}/api/v1/workflow/runs`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});const inventory=await response.json();console.error(JSON.stringify({fixtureRuns:(inventory.runs??inventory.records??[]).slice(0,4).map(r=>({run_id:r.run_id,status:r.status,finding:r.finding,failed_step_id:r.failed_step_id}))}));}catch{}}
  throw error;}finally{frontend.closeAllConnections();models.closeAllConnections();await browser?.close();child?.kill('SIGTERM');await new Promise(done=>frontend.close(done));await new Promise(done=>models.close(done));await rm(root,{recursive:true,force:true});}
