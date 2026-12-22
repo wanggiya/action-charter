@@ -60,7 +60,7 @@ def _unprotected_publication(project, paths):
         yield
 
 
-def _snapshot(project, path, directory, remaining_bytes, deadline):
+def _snapshot(project, path, directory, remaining_bytes, deadline, checkpoint):
     _require_unprotected(project, path)
     target = directory / sha256(path.encode()).hexdigest()
     digest = sha256()
@@ -75,6 +75,8 @@ def _snapshot(project, path, directory, remaining_bytes, deadline):
             raise RunWorkspaceError('Input must be a regular file within the remaining snapshot quota')
         with target.open('xb') as output:
             while True:
+                if checkpoint:
+                    checkpoint()
                 if monotonic() > deadline:
                     raise RunWorkspaceError('Input staging deadline exceeded')
                 chunk = os.read(source, 65536)
@@ -119,7 +121,7 @@ class PreparedRunStep:
     inputs: tuple[StagedInput, ...]
 
 
-def _verify_staged_input(directory_fd, snapshot, deadline):
+def _verify_staged_input(directory_fd, snapshot, deadline, checkpoint):
     fd = os.open(snapshot.filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
     try:
         info = os.fstat(fd)
@@ -130,6 +132,8 @@ def _verify_staged_input(directory_fd, snapshot, deadline):
         digest = sha256()
         remaining = snapshot.size_bytes
         while remaining:
+            if checkpoint:
+                checkpoint()
             if monotonic() > deadline:
                 raise RunWorkspaceError('Staged input verification deadline exceeded')
             chunk = os.read(fd, min(65536, remaining))
@@ -149,15 +153,16 @@ class RunWorkspaceStore:
     """Allocate and publish one complete workspace under a per-project quota."""
 
     def __init__(self, project_root: Path, *, max_runs=128, max_snapshot_bytes=512 * 1024**2,
-                 rejected_retention_days=7):
+                 rejected_retention_days=7, temporary_root: Path | None = None):
         if (type(max_runs) is not int or not 0 < max_runs <= 1024
-                or type(max_snapshot_bytes) is not int or not 0 < max_snapshot_bytes <= 1024**3):
+                or type(max_snapshot_bytes) is not int or not 0 < max_snapshot_bytes <= (2 if temporary_root is not None else 1) * 1024**3):
             raise RunWorkspaceError('Invalid run workspace quota')
         if type(rejected_retention_days) is not int or rejected_retention_days < 1:
             raise RunWorkspaceError('Invalid rejected scratch retention')
         self.rejected_retention = timedelta(days=rejected_retention_days)
         self.project = project_root.resolve(strict=True)
-        self.directory = runtime_store_path(self.project, 'workflow-state', 'runs')
+        self.directory = (temporary_root / 'runs' if temporary_root is not None
+                          else runtime_store_path(self.project, 'workflow-state', 'runs'))
         self.max_runs = max_runs
         self.max_snapshot_bytes = max_snapshot_bytes
 
@@ -184,7 +189,7 @@ class RunWorkspaceStore:
             finally:
                 os.close(fd)
 
-    def prepare_step(self, run_id: str, step_id: str, input_paths: list[str]) -> PreparedRunStep:
+    def prepare_step(self, run_id: str, step_id: str, input_paths: list[str], *, checkpoint=None) -> PreparedRunStep:
         """Use only the exact inputs declared by the trusted step adapter."""
         if not isinstance(input_paths, list) or len(input_paths) > MAX_INPUTS:
             raise RunWorkspaceError('Use a bounded list of step inputs')
@@ -212,17 +217,38 @@ class RunWorkspaceStore:
                 for path in requested:
                     _require_unprotected(self.project, path)
                     snapshot = available[path]
-                    _verify_staged_input(fd, snapshot, deadline)
+                    _verify_staged_input(fd, snapshot, deadline, checkpoint)
                     inputs.append(StagedInput(snapshot, directory / snapshot.filename))
             finally:
                 os.close(fd)
             with _unprotected_publication(self.project, requested):
+                if checkpoint:
+                    checkpoint()
                 try:
                     os.mkdir(step_id, mode=0o700, dir_fd=process)
                 except FileExistsError as error:
                     raise RunWorkspaceError('Step scratch already exists') from error
                 os.fsync(process)
             return PreparedRunStep(workspace / 'process' / step_id, tuple(inputs))
+
+    def recheck_step_inputs(self, run_id: str, inputs: tuple[StagedInput, ...]):
+        """Recheck the prepared file identities just before the container starts."""
+        manifest = self.load(run_id)
+        snapshots = {event.snapshot.source_path: event.snapshot for event in manifest.events
+                     if event.snapshot is not None}
+        directory = self.directory / run_id / 'inputs'
+        deadline = monotonic() + 120
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for item in inputs:
+                snapshot = item.snapshot
+                if (snapshots.get(snapshot.source_path) != snapshot
+                        or item.path != directory / snapshot.filename):
+                    raise RunWorkspaceError('Prepared input identity changed')
+                _require_unprotected(self.project, snapshot.source_path)
+                _verify_staged_input(fd, snapshot, deadline, None)
+        finally:
+            os.close(fd)
 
     def record_rejected_scratch(self, run_id: str, step_id: str) -> RejectedScratch:
         """Record retention only after the trusted runtime confirms the worker stopped."""
@@ -263,7 +289,7 @@ class RunWorkspaceStore:
             os.fsync(process)
             return True
 
-    def create(self, input_paths: list[str]) -> RunManifest:
+    def create(self, input_paths: list[str], *, checkpoint=None, max_input_bytes: int | None = None) -> RunManifest:
         if not isinstance(input_paths, list) or len(input_paths) > MAX_INPUTS:
             raise RunWorkspaceError('Use a bounded list of run inputs')
         paths = [relative_path(path, 'input') for path in input_paths]
@@ -292,7 +318,8 @@ class RunWorkspaceStore:
                 for name in ('inputs', 'process', 'outcomes'):
                     (work / name).mkdir(mode=0o700)
                 for path in paths:
-                    snapshot = _snapshot(self.project, path, work / 'inputs', remaining, deadline)
+                    allowed = remaining if max_input_bytes is None else min(remaining, max_input_bytes)
+                    snapshot = _snapshot(self.project, path, work / 'inputs', allowed, deadline, checkpoint)
                     remaining -= snapshot.size_bytes
                     events.append(RunEvent.build(run_id, sequence=len(events), event='input_snapshotted',
                                                  at=datetime.now(timezone.utc),
