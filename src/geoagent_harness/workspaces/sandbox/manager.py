@@ -1,111 +1,89 @@
 """Trusted fixed Docker launcher, selected-file staging and immutable report artifacts."""
-import hashlib,json,os,selectors,subprocess,tempfile,time,uuid
+from contextlib import contextmanager
+import hashlib,json,os,shutil,tempfile,time
 from pathlib import Path
-from geoagent_harness.data.discovery.csv import source, identity
+from geoagent_harness.contracts.table_sources import CSV_MAX_BYTES
 from geoagent_harness.contracts.paths import relative_path
 
-IMAGE='actioncharter-analytical-worker:local'
-class SandboxError(ValueError):pass
+from geoagent_harness.workspaces.run_workspace import RunWorkspaceStore
+from geoagent_harness.workspaces.sandbox.docker_runtime import (
+    DockerProfileRuntime, IMAGE, SandboxError, WorkerCleanupError, docker, launch_command,
+)
 
 
-def docker(*args,timeout=10):
+@contextmanager
+def _profile_inputs(root, slots, check, workspace_step):
+    paths = [relative_path(path, 'input') for _, path in slots]
+    if any(Path(path).suffix.lower() not in {'.csv', '.tsv'} for path in paths):
+        raise SandboxError('Docker profiling requires CSV or TSV inputs')
+    requested = list(dict.fromkeys(paths))
+    temporary = None
+    keep_for_recovery = False
     try:
-        r=subprocess.run(['docker',*args],capture_output=True,timeout=timeout,check=False)
-    except (OSError,subprocess.TimeoutExpired) as e:raise SandboxError('Docker unavailable. Start Docker and build the analytical worker; no host fallback was used.') from e
-    if r.returncode:raise SandboxError('Docker command failed. Check daemon access and build scripts/build_analytical_worker.sh; no host fallback was used.')
-    return r.stdout
+        if workspace_step is None:
+            temporary = Path(tempfile.mkdtemp(prefix='actioncharter-job-'))
+            store = RunWorkspaceStore(Path(root), temporary_root=temporary, max_runs=1,
+                                      max_snapshot_bytes=2 * CSV_MAX_BYTES)
+            run = store.create(requested, checkpoint=check, max_input_bytes=CSV_MAX_BYTES)
+            run_id, step_id = run.run_id, 'profile'
+        else:
+            run_id, step_id = workspace_step
+            store = RunWorkspaceStore(Path(root))
+        prepared = store.prepare_step(run_id, step_id, requested, checkpoint=check)
+        staged = {item.snapshot.source_path: item for item in prepared.inputs}
+        try:
+            yield [(slot, staged[path]) for (slot, _), path in zip(slots, paths)]
+        except WorkerCleanupError:
+            keep_for_recovery = True
+            raise
+        except BaseException:
+            if temporary is None:
+                store.record_rejected_scratch(run_id, step_id)
+            raise
+    finally:
+        if temporary is not None and not keep_for_recovery:
+            shutil.rmtree(temporary)
 
 
-def snapshot(root,path,destination,check=None):
-    digest=hashlib.sha256()
-    with source(root,path) as (fd,normalized,before),destination.open('xb') as output:
-        while chunk:=os.read(fd,65536):
-            if check:check()
-            output.write(chunk);digest.update(chunk)
-        if identity(os.fstat(fd))!=before:raise SandboxError('Input changed while staging')
-        with source(root,path) as (_,_,after):
-            if before!=after:raise SandboxError('Input path changed while staging')
-    destination.chmod(0o444)
-    return normalized,digest.hexdigest()
-
-
-def launch_command(name,image_id,mounts):
-    """Fixed trusted worker boundary; never receives agent-supplied Docker flags."""
-    return ['docker','run','--name',name,'--label','org.actioncharter.job=profile-v1','--read-only','--network','none',
-            '--user','65534:65534','--cap-drop','ALL','--security-opt','no-new-privileges:true','--pids-limit','64',
-            '--memory','512m','--memory-swap','512m','--cpus','1','--ulimit','nofile=64:64',
-            '--tmpfs','/scratch:rw,noexec,nosuid,nodev,size=128m,mode=1777','--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777',
-            *mounts,'-i',image_id]
-
-
-def run_profile(root,path,options,*,delimiter=',',checkpoint=None,max_seconds=120):
+def run_profile(root, path, options, *, delimiter=',', checkpoint=None, max_seconds=120,
+                workspace_step: tuple[str, str] | None = None):
     started=time.monotonic()
     def check():
         if checkpoint:checkpoint()
         if time.monotonic()-started>max_seconds:raise SandboxError('Sandbox deadline exceeded; nothing retried')
     check()
-    image=docker('image','inspect',IMAGE)
-    metadata=json.loads(image)[0]
-    if metadata.get('Config',{}).get('Labels',{}).get('org.actioncharter.worker.protocol')!='dataset-profile-v1':raise SandboxError('Worker protocol mismatch; rebuild the analytical worker')
-    image_id=metadata['Id'];name='actioncharter-profile-'+uuid.uuid4().hex
-    job_options=dict(options)
-    with tempfile.TemporaryDirectory(prefix='actioncharter-job-') as directory:
-        workspace=Path(directory)
-        original,source_sha=snapshot(root,path,workspace/'source.csv',check)
-        bindings=[{'path':original,'sha256':source_sha}]
-        mounts=['--mount',f'type=bind,src={workspace}/source.csv,dst=/job/data/input/source.csv,readonly']
-        if options.get('codebook_path'):
-            book,book_sha=snapshot(root,options['codebook_path'],workspace/'codebook.csv',check)
-            bindings.append({'path':book,'sha256':book_sha});job_options['codebook_path']='data/input/codebook.csv'
-            mounts+=['--mount',f'type=bind,src={workspace}/codebook.csv,dst=/job/data/input/codebook.csv,readonly']
-        command=launch_command(name,image_id,mounts)
-        payload=json.dumps({'options':job_options,'delimiter':delimiter}).encode()
-        if len(payload)>16384:raise SandboxError('Profile options exceed job limit')
-        stdout=bytearray();stderr=bytearray();process=None;state={};created=False
-        try:
-            # Create synchronously before attachment: cancellation cannot race container creation.
-            command[1]='create'
-            docker(*command[1:]);created=True
-            check()
-            process=subprocess.Popen(['docker','start','-a','-i',name],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-            process.stdin.write(payload);process.stdin.close()
-            with selectors.DefaultSelector() as selector:
-                selector.register(process.stdout,selectors.EVENT_READ,'out');selector.register(process.stderr,selectors.EVENT_READ,'err')
-                while selector.get_map():
-                    if checkpoint:checkpoint()
-                    if time.monotonic()-started>max_seconds:raise SandboxError('Sandbox deadline exceeded; job stopped, nothing retried')
-                    for key,_ in selector.select(.1):
-                        chunk=os.read(key.fileobj.fileno(),65536)
-                        if not chunk:selector.unregister(key.fileobj);continue
-                        target=stdout if key.data=='out' else stderr;target.extend(chunk)
-                        if len(target)>(1024**2 if key.data=='out' else 16384):raise SandboxError('Sandbox output budget exceeded')
-            process.wait(timeout=2)
-            state=json.loads(docker('inspect','--format','{{json .State}}',name))
-            if process.returncode:raise SandboxError('Calculation worker failed or exceeded resources; no partial result published')
-            result=json.loads(stdout)
-            if result.get('source_sha256')!=source_sha or result.get('schema_version')!='dataset-profile-v1':raise SandboxError('Worker source/result binding mismatch')
-            if len(result.get('profiles',[]))!=len(result.get('columns',[])):raise SandboxError('Worker profile coverage mismatch')
-            if len(bindings)>1 and (result.get('codebook') or {}).get('sha256')!=bindings[1]['sha256']:raise SandboxError('Worker codebook binding mismatch')
-            result['source']=original;result['query']=options
-            if result.get('field_guidance'):result['field_guidance']['source']=original
-            if result.get('codebook'):result['codebook']['path']=bindings[1]['path']
-            result['runtime']={'mode':'docker','job_id':name,'image_id':image_id,'protocol':'dataset-profile-v1',
-                'network':'none','root_read_only':True,'user':'65534:65534','memory_bytes':512*1024**2,
-                'scratch_bytes':128*1024**2,'pids_limit':64,'exit_code':state.get('ExitCode'),'oom_killed':state.get('OOMKilled'),
-                'elapsed_seconds':round(time.monotonic()-started,3),'input_bindings':bindings}
-            return result
-        finally:
-            # Container identity is generated here, never supplied by an agent.
-            cleanup_error=None
-            try:
-                if created:docker('rm','-f',name)
-            except SandboxError as error:cleanup_error=error
-            if process:
-                if process.poll() is None:process.kill()
-                process.wait(timeout=5)
-                for pipe in (process.stdin,process.stdout,process.stderr):
-                    if pipe and not pipe.closed:pipe.close()
-            if cleanup_error:raise SandboxError('Worker cleanup could not be verified. Inspect containers labelled org.actioncharter.job=profile-v1 before retrying.') from cleanup_error
+    runtime = DockerProfileRuntime(docker)
+    name, image_id = runtime.prepare()
+    job_options = dict(options)
+    slots = [('source.csv', path)]
+    if options.get('codebook_path'):
+        slots.append(('codebook.csv', options['codebook_path']))
+        job_options['codebook_path'] = 'data/input/codebook.csv'
+    payload = json.dumps({'options': job_options, 'delimiter': delimiter}).encode()
+    if len(payload) > 16384:
+        raise SandboxError('Profile options exceed job limit')
+    with _profile_inputs(root, slots, check, workspace_step) as inputs:
+        source = inputs[0][1].snapshot
+        original, source_sha = source.source_path, source.sha256
+        bindings = [{'path': item.snapshot.source_path, 'sha256': item.snapshot.sha256}
+                    for _, item in inputs]
+        mounts = []
+        for slot, item in inputs:
+            mounts.extend(('--mount', f'type=bind,src={item.path},dst=/job/data/input/{slot},readonly'))
+        check()
+        stdout, state = runtime.run(name, image_id, mounts, payload, check)
+        result=json.loads(stdout)
+        if result.get('source_sha256')!=source_sha or result.get('schema_version')!='dataset-profile-v1':raise SandboxError('Worker source/result binding mismatch')
+        if len(result.get('profiles',[]))!=len(result.get('columns',[])):raise SandboxError('Worker profile coverage mismatch')
+        if len(bindings)>1 and (result.get('codebook') or {}).get('sha256')!=bindings[1]['sha256']:raise SandboxError('Worker codebook binding mismatch')
+        result['source']=original;result['query']=options
+        if result.get('field_guidance'):result['field_guidance']['source']=original
+        if result.get('codebook'):result['codebook']['path']=bindings[1]['path']
+        result['runtime']={'mode':'docker','job_id':name,'image_id':image_id,'protocol':'dataset-profile-v1',
+            'network':'none','root_read_only':True,'user':'65534:65534','memory_bytes':512*1024**2,
+            'scratch_bytes':128*1024**2,'pids_limit':64,'exit_code':state.get('ExitCode'),'oom_killed':state.get('OOMKilled'),
+            'elapsed_seconds':round(time.monotonic()-started,3),'input_bindings':bindings}
+        return result
 
 
 def record_artifact(root,result,owner=None):
