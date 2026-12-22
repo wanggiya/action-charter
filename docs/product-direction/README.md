@@ -25,6 +25,8 @@ Read in this order:
 | 13 | [Workflow runtime abilities](WORKFLOW_RUNTIME.md) | Graph = authorization, verified resume, streaming for display only, content-free run timeline; what exists and when the rest comes |
 | 14 | [Platform direction](PLATFORM_DIRECTION.md) | Positioning vs Codex/Claude and others; Personal single-agent vs Platform multi-agent; worker types (typed / sandbox code / external agent); Claude/OpenAI before Phase 3; Vultr test environment; Kubernetes design |
 | 15 | [Phase 3 plan](PHASE_3_PLAN.md) | Run workspaces, sandbox runtime, model-written code with verified promotion, verified resume, document corpus; tasks P3-0…P3-11, milestones and exit criteria |
+| 16 | [README guide](README_GUIDE.md) | How the public README is structured and updated; positioning strengths/weaknesses for interviews and posts |
+| 17 | [Phase 3 finish plan](PHASE_3_FINISH_PLAN.md) | Where Phase 3 is (2026-12-17), steps F1–F8 to finish, proposed scope cuts, and whether the project is worth continuing next to Codex/Claude |
 
 **Current priority (2026-12-03):** close Phase 2 — [closeout plan](PHASE_2_PLAN.md#closeout-plan-2026-12-03--read-first). The Claude/Codex comparison is postponed until agent modes (Phase 4) are ready ([decision](../decisions/2026-12-03-postpone-external-agent-comparison.md)).
 

@@ -1,3 +1,11 @@
+# Work resume — finish Phase 3 (2026-12-17)
+
+Read [PHASE_3_FINISH_PLAN.md](../docs/product-direction/PHASE_3_FINISH_PLAN.md). All Phase 3
+work is on `feat/p3-5-code-dispatch` in `tmp/p3-recovery/dispatch`, mostly **uncommitted
+inside the git-ignored `tmp/`**: commit it first (F1). Nothing of Phase 3 is on `main` yet.
+Owner decisions pending: scope cuts (P3-8 corpus → Phase 4) and the early
+verification "decision test" (section 4).
+
 # Work resume — Phase 2 closeout and Phase 3 entry (2026-12-04)
 
 The [Phase 2 closeout](../docs/PHASE_2_CLOSEOUT.md) records all owner checks,

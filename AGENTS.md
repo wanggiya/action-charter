@@ -15,4 +15,5 @@ Key rules:
 - Distinguish fixture/fake-model test results from real local-model evidence.
 - Runtime artifact directories at the repo root (`builder-*`, `recipe-runs`, `traces`, …) are local state, not source. Phase 0 of the direction plan moves them out.
 - Do not commit, push, touch live databases or edit secrets unless the owner asks.
+- `README.md` is the public front page: change it only as [README_GUIDE.md](docs/product-direction/README_GUIDE.md) allows. A feature PR must not rewrite or shrink it.
 - Tests: `make test` (full suite takes 10–20 minutes). Real-data end-to-end tests: `scripts/real_data_tests/` (see its README).
