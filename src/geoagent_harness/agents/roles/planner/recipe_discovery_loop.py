@@ -18,6 +18,7 @@ class DiscoverySession:
             if prepare_request is not None:
                 prepare_request()
             diagnostics['prompt_bytes']=check_prompt(request)
+            diagnostics['prompt_profile']=json.loads(request.messages[0].content).get('prompt_profile','general')
             if request.response_schema is not None:
                 diagnostics['response_schema_bytes']=len(json.dumps(request.response_schema,separators=(',',':')).encode())
             if self.rounds:

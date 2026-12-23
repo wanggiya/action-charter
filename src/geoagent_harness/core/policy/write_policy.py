@@ -24,6 +24,10 @@ class WritePolicyError(ValueError):
     pass
 
 
+class StaleWriteAuthorization(WritePolicyError):
+    """A stored decision is bound to a write scope that is no longer current."""
+
+
 class PolicyUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     enabled: bool
@@ -304,10 +308,12 @@ def check(root, record):
             prior = db.approval_scope(_digest(record))
     if current is None:
         if prior:
-            raise WritePolicyError('This approval belongs to an ended API session. Record fresh authorization in a running session.')
+            raise StaleWriteAuthorization('This approval belongs to an ended API session. Record fresh authorization in a running session.')
         return None  # Standalone legacy CLI still requires its explicit startup write setting.
-    if prior is None or tuple(prior) != current[1:]:
+    if prior is None:
         raise WritePolicyError('Write authorization is missing or stale for this session. Review and Authorize again.')
+    if tuple(prior) != current[1:]:
+        raise StaleWriteAuthorization('Write authorization is missing or stale for this session. Review and Authorize again.')
     return current
 
 

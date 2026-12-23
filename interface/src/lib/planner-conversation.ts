@@ -18,7 +18,7 @@ export const conversationSchema = z.object({
   submitted_run:runSchema.nullable().optional(),
   conversation_id: z.string().regex(/^[a-f0-9]{32}$/),
   revision: z.number().int().nonnegative(),
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(8000), task_id:z.string().regex(/^[a-f0-9]{32}$/).nullable().optional(), conversation_id:z.string().regex(/^[a-f0-9]{32}$/).nullable().optional(), selected_skill_ids: z.array(z.string()).max(64).nullable().optional(), plan_skill_ids: z.array(z.string()).max(64).nullable().optional() })).max(100),
+  messages: z.array(z.object({ python_plan_filename: z.string().nullable().optional(), role: z.enum(["user", "assistant"]), content: z.string().min(1).max(8000), task_id:z.string().regex(/^[a-f0-9]{32}$/).nullable().optional(), conversation_id:z.string().regex(/^[a-f0-9]{32}$/).nullable().optional(), selected_skill_ids: z.array(z.string()).max(64).nullable().optional(), plan_skill_ids: z.array(z.string()).max(64).nullable().optional() })).max(100),
   planner_result: plannerResultSchema.nullable(),
   analytical_session:analyticalSessionSchema.nullable().optional(),
   recipe_candidate:recipeCandidateSchema.nullable().optional(),

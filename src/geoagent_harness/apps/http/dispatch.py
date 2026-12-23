@@ -10,7 +10,7 @@ from geoagent_harness.apps.http.routers import assurance
 from geoagent_harness.apps.http.routers import operations
 from geoagent_harness.apps.http.routers import plans
 from geoagent_harness.apps.http.routers import workflows
-from geoagent_harness.apps.http.routers import conversations
+from geoagent_harness.apps.http.routers import conversations, code_artifacts, code_steps
 
 GET_ROUTES = (
     ('exact', '/api/v1/health', settings.get_0_health),
@@ -27,6 +27,8 @@ GET_ROUTES = (
     ('exact', '/api/v1/reviewed-context-inventory', history.get_4_reviewed_context_inventory),
     ('regex', '/api/v1/context/reviews/(context-review\\.[a-f0-9]{64}\\.json)', history.get_review_match),
     ('regex', '/api/v1/intent/reviews/(intent-review\\.[a-f0-9]{64}\\.json)', history.get_intent_review_match),
+    ('exact', '/api/v1/run-workspaces/verified', code_artifacts.get_verified_runs),
+    ('regex', r'/api/v1/run-workspaces/([a-f0-9]{32})/artifacts(?:/([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/([a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}\.csv))?', code_artifacts.get_code_artifacts),
     ('exact', '/api/v1/executions', runs.get_0_executions),
     ('regex', '/api/v1/executions/([a-f0-9]{64})', runs.get_progress_match),
     ('exact', '/api/v1/recipe-templates', recipes.get_0_recipe_templates),
@@ -40,6 +42,11 @@ GET_ROUTES = (
 )
 
 POST_ROUTES = {
+    "/api/v1/code-workflows": code_steps.post_code_workflow,
+    "/api/v1/code-steps/review": code_steps.post_code_step,
+    "/api/v1/code-steps/execute": code_steps.post_code_step,
+    "/api/v1/code-steps/renew": code_steps.post_code_step,
+    "/api/v1/code-steps/resume-check": code_steps.post_code_step,
     '/api/v1/providers/save': settings.post_provider,
     '/api/v1/providers/select': settings.post_provider,
     '/api/v1/providers/check': settings.post_provider,
@@ -113,6 +120,7 @@ def dispatch_post(handler, context, payload):
 from geoagent_harness.core.execution.actions import task_entrypoint
 _dispatch_get_action = task_entrypoint(dispatch_get, trigger="http", audit=False)
 _CONTEXT_POSTS = frozenset({
+    '/api/v1/code-steps/resume-check',
     '/api/v1/workflow/runs','/api/v1/workflow/prepare','/api/v1/planner/conversation',
     '/api/v1/planner/submit','/api/v1/planner/submissions','/api/v1/reusable-recipes',
     '/api/v1/recipes/prepare-approval','/api/v1/recipes/verify-approval',

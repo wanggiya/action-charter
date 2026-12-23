@@ -1,3 +1,4 @@
+import { VerifiedCodeArtifacts, VerifiedCodeRunInventory } from "./VerifiedCodeArtifacts";
 import {StatisticsPanel} from './StatisticsPanel';
 import {DataCard} from './DataCard';
 import {ReadinessReport} from './ReadinessReport';
@@ -187,13 +188,15 @@ function ResultViews({record,stepId,view,setView,initialSpec,onViewApplied,studi
   </>;
 }
 
-export function ResultsWorkspace({record,notice,initialStep,initialView='Overview',initialSpec,onViewApplied,onClose,onHistory,onCurrent,studio=false}:{studio?:boolean;onCurrent?:()=>void;onHistory?:()=>void;record:ResultRecord|null;notice:string;initialStep?:string;initialView?:ResultView;initialSpec?:ResultViewSpec;onViewApplied?:()=>void;onClose:()=>void}) {
+export function ResultsWorkspace({record,notice,initialStep,initialView='Overview',initialSpec,onViewApplied,onClose,onHistory,onCurrent,studio=false,active=true}:{active?:boolean;studio?:boolean;onCurrent?:()=>void;onHistory?:()=>void;record:ResultRecord|null;notice:string;initialStep?:string;initialView?:ResultView;initialSpec?:ResultViewSpec;onViewApplied?:()=>void;onClose:()=>void}) {
   const [chosenStep,setChosenStep]=useState(initialStep??''),[view,setView]=useState<ResultView>(initialView);
   const stopped = record && !['completed','queued','running','cancelling'].includes(record.status);
   const step=record?.steps.some(s=>s.step_id===chosenStep)?chosenStep:record?.steps[record.steps.length-1]?.step_id??'';
   return <aside className="record-workspace workspace-right-panel workflow-outcome-panel results-workspace" aria-labelledby="outcome-title">
     <header className="results-workspace-header"><div><small>Recorded data explorer</small><h2 id="outcome-title">Current outcome</h2></div><div>{onCurrent&&<button type="button" onClick={onCurrent}>Return to current workflow</button>}{onHistory&&<button type="button" aria-label="Open workflow history" onClick={onHistory}>Workflow history</button>}<button type="button" aria-label="Return to flow graph" onClick={onClose}>Back to graph</button><button type="button" aria-label="Close outcome" onClick={onClose}><X size={18}/></button></div></header>
     {record?.durable&&<RunTimeline run={record.durable}/>}
+    {studio && active && record && <VerifiedCodeArtifacts key={record.run_id} runId={record.run_id}/>}
+    {studio && active && <VerifiedCodeRunInventory selectedRecordId={record?.run_id}/>}
     {stopped&&<div className="results-run-failure" role="alert">
       <strong>Run {record.status.replaceAll('_',' ')}</strong>
       <span>{record.finding || 'The run ended without a successful result. Review Checks and Execution History.'}</span>

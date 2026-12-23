@@ -546,3 +546,93 @@ def test_failed_first_chat_remains_in_inventory_without_copying_prompt_to_teleme
     inventory=conversation_turn(TurnRequest(action='list',conversation_id='0'*32),project_root=project)
     assert any(item['conversation_id']==ID and 'diagnostics available' in item['summary'] for item in inventory['conversations'])
     assert 'private request content' not in json.dumps(diagnostics(project,ID))
+
+
+@pytest.mark.parametrize("repair", [None, "signature", "dictionary"])
+def test_planner_can_choose_reviewed_python_in_normal_dialogue(project, monkeypatch, repair):
+    from geoagent_harness.task_actions import draft_code_step
+    from geoagent_harness.task_actions.code_step_review import code_step_review
+
+    image = 'sha256:' + 'a' * 64
+    monkeypatch.setenv('ACTIONCHARTER_CODE_WORKER_IMAGE', image)
+    monkeypatch.setattr(draft_code_step, 'resolve_code_image', lambda _: image)
+    client = Client(
+        {'method': 'python'},
+        {'source_lines': ['def transform(rows):', '    yield (1,)'],
+         'output': {
+             'min_rows': 1,
+             'max_rows': 8, 'max_bytes': 1024,
+             'columns': [{'name': 'count', 'type': 'integer', 'nullable': False}],
+         }},
+    )
+    if repair:
+        previous = client.responses[-1]
+        invalid_source = {
+            'signature': ['def wrong_function(rows):', '    yield (1,)'],
+            'dictionary': ['def transform(rows):', '    yield {"count": 1}'],
+        }
+        client.responses.insert(1, previous | {'source_lines': invalid_source[repair]})
+
+    from geoagent_harness.task_actions.planner_submission import SubmissionRequest, submission_action
+
+    message = ('For sample_orders.csv, process rows in file order and skip rows with a blank amount. '
+               'Start with two zero states. For each remaining row, subtract the two preceding states '
+               'from the integer amount, then keep the result as the newest state. Return one row per '
+               'processed input row with exactly two integer columns in this order: index, state.')
+    submitted = submission_action(SubmissionRequest(
+        action='submit', submission_id='d' * 32, conversation_id=ID, inspect_on_send=True,
+        turn=TurnRequest(action='turn', conversation_id=ID, message=message),
+    ), project_root=project, model_client=client, background=False)
+    assert submitted['run'] is None and not submitted['execution_performed']
+    assert submitted['submission']['status'] == 'proposal_only'
+    assert 'Custom calculation proposed' in submitted['submission']['finding']
+    result = submitted['conversation']
+    assert len(client.requests) == (3 if repair else 2)
+    route, draft = client.requests[:2]
+    assert set(route.response_schema['properties']) == {'method'}
+    assert 'entire requested calculation' in route.messages[0].content
+    assert 'skip rows with a blank amount' in route.messages[1].content
+    assert set(draft.response_schema['properties']) == {'source_lines', 'output'}
+    assert all('operation_argument_schemas' not in item.messages[0].content for item in (route, draft))
+    assert result['context_usage']['model_request']['stage'] == ('python_code_correction' if repair else 'python_code_draft')
+    filename = result['messages'][-1]['python_plan_filename']
+    assert filename == read(project)['messages'][-1]['python_plan_filename']
+    assert not result['approval_performed'] and not result['execution_performed']
+    assert result['planner_result'] is None
+    assert not (project / 'approvals').exists()
+    review = code_step_review(project, filename, 'step_1', worker_image=image)
+    assert review['proposal']['inputs'][0]['path'] == 'data/input/sample_orders.csv'
+    assert review['proposal']['outputs'][0]['name'] == 'result.csv'
+    code = review['proposal']['code']
+    assert code.startswith('def transform(rows):')
+    assert "open('/inputs/0'" in code and "open('result.csv'" in code
+
+
+def test_worker_admission_does_not_replace_explicit_registered_inspection(project, monkeypatch):
+    monkeypatch.setenv('ACTIONCHARTER_CODE_WORKER_IMAGE', 'sha256:' + 'a' * 64)
+    client = Client({'message': 'Inspect the requested CSV', 'plan': {'summary': 'Inspect CSV', 'steps': [{
+        'step_id': 'step_1', 'skill': 'inspect_csv', 'purpose': 'Inspect the CSV',
+        'arguments': {'path': 'sample_orders.csv'},
+    }]}})
+    result = turn(project, client, 'Inspect sample_orders.csv. Return row count and column names. No writes.')
+    assert all('python_step' not in json.dumps(request.response_schema) for request in client.requests)
+    assert [step['skill'] for step in result['planner_result']['plan']['steps']] == ['inspect_csv']
+    assert result['messages'][-1]['python_plan_filename'] is None
+    assert not (project / 'approvals').exists()
+
+
+def test_custom_method_router_can_keep_registered_workflow(project, monkeypatch):
+    monkeypatch.setenv('ACTIONCHARTER_CODE_WORKER_IMAGE', 'sha256:' + 'a' * 64)
+    client = Client(
+        {'method': 'registered'},
+        {'message': 'Proposed a CSV inspection.', 'plan': {'summary': 'Read table structure', 'steps': [{
+            'step_id': 'step_1', 'skill': 'inspect_csv', 'purpose': 'Inspect metadata',
+            'arguments': {'path': 'sample_orders.csv'},
+        }]}},
+    )
+    result = turn(project, client, 'For sample_orders.csv, give a basic description of the table structure.')
+    assert len(client.requests) == 2
+    assert set(client.requests[0].response_schema['properties']) == {'method'}
+    assert 'plan' in json.dumps(client.requests[1].response_schema)
+    assert result['planner_result']['plan']['steps'][0]['skill'] == 'inspect_csv'
+    assert result['messages'][-1]['python_plan_filename'] is None

@@ -217,6 +217,9 @@ def register_commands(app):
     app.command('verify-postgis-rollback')(verify_postgis_rollback_command)
     app.command('run-vector-postgis-workflow')(run_vector_postgis_workflow_command)
     app.command('plan-task')(plan_task_command)
+    from .approvals import read_code_artifact_command, review_code_step_command
+    app.command('review-code-step')(review_code_step_command)
+    app.command('read-code-artifact')(read_code_artifact_command)
     app.command('plan-digest')(plan_digest_command)
     app.command('approve-plan')(approve_plan_command)
     app.command('verify-plan-approval')(verify_plan_approval_command)

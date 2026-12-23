@@ -57,7 +57,7 @@ def test_vite_proxy_tracks_the_selected_api_port() -> None:
     import pytest
     if not shutil.which('node') or not (PROJECT_ROOT / 'interface/node_modules/vite').exists():
         pytest.skip('Installed frontend dependencies required for configuration integration')
-    code = "import {loadConfigFromFile} from 'vite'; const result = await loadConfigFromFile({command:'serve',mode:'development'},'vite.config.ts'); console.log(JSON.stringify(result.config.server.proxy['/api']));"
+    code = "import {loadConfigFromFile} from 'vite'; const result = await loadConfigFromFile({command:'serve',mode:'development'},'vite.config.ts'); console.log(JSON.stringify(result.config.server.proxy['/api'].target));"
     for port, expected in ((None, '8765'), ('8876', '8876')):
         env = dict(os.environ)
         env.pop('INTERFACE_API_PORT', None)

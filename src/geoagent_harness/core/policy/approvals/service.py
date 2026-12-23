@@ -210,17 +210,30 @@ def create_approval(
                 + ", ".join(non_approval_steps)
             )
 
-    from geoagent_harness.core.policy.write_policy import ticket, bind, approval_policy_root
-    policy_root = approval_policy_root(approval_root,project_root)
+    from geoagent_harness.core.policy.write_policy import approval_policy_root, ticket
+    policy_root = approval_policy_root(approval_root, project_root)
     policy_ticket = ticket(policy_root) if decision == 'approved' else None
+    return _record_plan_decision(
+        plan=planner_result.plan, step_ids=step_ids, decision=decision, approver=approver,
+        reason=reason, approval_root=approval_root, policy_root=policy_root,
+        policy_ticket=policy_ticket, active_now=active_now, expires_at=expires_at,
+        human_corrections=human_corrections, approval_id=approval_id,
+    )
+
+
+def _record_plan_decision(
+    *, plan, step_ids, decision, approver, reason, approval_root, policy_root,
+    policy_ticket, active_now, expires_at, human_corrections=None, approval_id=None,
+):
+    """Persist a decision after the calling policy has validated its scope."""
+    from geoagent_harness.core.policy.write_policy import bind
+
     record = ApprovalRecord(
         approval_id=(
             approval_id
             or _approval_id(active_now)
         ),
-        plan_sha256=plan_sha256(
-            planner_result.plan
-        ),
+        plan_sha256=plan_sha256(plan),
         decision=decision,
         step_ids=step_ids,
         approver=redact_text(approver),

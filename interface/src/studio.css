@@ -832,3 +832,8 @@
   color: var(--foreground);
   border: 0;
 }
+
+.app-shell[data-studio-theme] .verified-code-artifacts code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

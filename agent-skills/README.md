@@ -49,3 +49,10 @@ and bounded omission reasons. The existing Context sent to Planner disclosure sh
 the selected names. Standalone Planner proposals record selected provenance in
 backend-generated warnings. Opening saved state never reloads instructions or calls
 a model. A later send reselects the current reviewed version.
+
+The `sandbox-python-step` method is loaded separately from automatic know-how
+retrieval. The Planner supplies it only when the operator has admitted a
+Python worker and the current request is eligible for a single-CSV custom
+calculation. Its reviewed digest is pinned in the scoped loader. It advises
+how to recognize a genuine operation gap, specify output semantics, and
+propose an independent check.

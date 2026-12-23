@@ -155,7 +155,7 @@ def test_all_product_model_constructors_use_trusted_classifier():
                 parent=parents[node]
                 assert isinstance(parent,ast.Call) and isinstance(parent.func,ast.Name) and parent.func.id=='classify_request',(path,node.lineno)
                 found.append(path)
-    assert len(found)==14
+    assert len(found)==15
 
 
 def test_fixture_planning_execution_report_and_diagnostics_never_store_key(tmp_path,monkeypatch,caplog):

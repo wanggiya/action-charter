@@ -53,16 +53,19 @@ def test_route_paths_matching_order_and_post_allowlist_are_preserved():
     from geoagent_harness.apps.http.dispatch import GET_ROUTES, POST_ROUTES, POST_PATHS
     progress = '/api/v1/planner/progress/([a-f0-9]{32})/([a-f0-9]{32})'
     workflow_progress = '/api/v1/workflow/progress/([a-f0-9]{32})'
-    added_get={'/api/v1/providers', progress, workflow_progress}
-    added_post={'/api/v1/providers/save','/api/v1/providers/select','/api/v1/providers/check','/api/v1/analysis/protected-release'}
-    assert [(kind,path) for kind,path,_ in GET_ROUTES if path in added_get]==[('exact','/api/v1/providers'), ('regex', progress), ('regex', workflow_progress)]
+    code_artifacts = (r'/api/v1/run-workspaces/([a-f0-9]{32})/artifacts'
+                      r'(?:/([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/([a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}\.csv))?')
+    code_inventory = '/api/v1/run-workspaces/verified'
+    added_get={'/api/v1/providers', progress, workflow_progress, code_artifacts, code_inventory}
+    added_post={'/api/v1/providers/save','/api/v1/providers/select','/api/v1/providers/check','/api/v1/analysis/protected-release', '/api/v1/code-steps/review', '/api/v1/code-steps/execute', '/api/v1/code-steps/resume-check', '/api/v1/code-steps/renew', '/api/v1/code-workflows'}
+    assert [(kind,path) for kind,path,_ in GET_ROUTES if path in added_get]==[('exact','/api/v1/providers'), ('regex', progress), ('regex', workflow_progress), ('exact', code_inventory), ('regex', code_artifacts)]
     assert [(kind, path) for kind, path, _ in GET_ROUTES if path not in added_get] == [
         (route['kind'], route['path']) for route in BASELINE['get_routes']]
-    assert len(GET_ROUTES) == 24
+    assert len(GET_ROUTES) == 26
     assert sorted(set(POST_ROUTES)-added_post) == BASELINE['post_paths']
     assert added_post<=POST_ROUTES.keys()
     assert POST_PATHS == frozenset(BASELINE['post_paths'])|added_post
-    assert len(POST_PATHS) == 54
+    assert len(POST_PATHS) == 59
 
 
 def capture_original_responses():
