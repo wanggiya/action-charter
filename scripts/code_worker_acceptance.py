@@ -16,8 +16,9 @@ from geoagent_harness.core.policy.approvals.service import plan_sha256
 from geoagent_harness.core.policy.code_step import CODE_STEP_SKILL, issue_code_step_approval
 from geoagent_harness.core.policy.write_policy import session
 from geoagent_harness.task_actions import code_dispatch
+from geoagent_harness.task_actions.code_resume import assess_code_resume
 from geoagent_harness.task_actions.code_artifact_access import code_run_evidence
-from geoagent_harness.workspaces.code_artifacts import open_code_artifact
+from geoagent_harness.workspaces.code_artifacts import grant_artifact_read, open_code_artifact
 from geoagent_harness.workspaces.code_outputs import CodeOutputError
 from geoagent_harness.workspaces.run_workspace import RunWorkspaceStore
 from geoagent_harness.workspaces.sandbox.docker_runtime import SandboxError, docker
@@ -159,6 +160,23 @@ def main():
                         run.run_id, 'step_1', 'result.csv', '--project-root', str(root),
                     ], check=True, capture_output=True, timeout=30)
                     assert result.stdout == b'count\n1\n'
+            if case == 'wrapped_calculation':
+                reopened = assess_code_resume(plan, 'step_1', **args)
+                assert reopened['disposition'] == 'completed_approval_expired'
+                assert reopened['verified_csv_rows'] == {'result.csv': 1}
+                reader = store.create(['source.csv'])
+                artifact = (store, run.run_id, 'step_1', 'result.csv')
+                try:
+                    with open_code_artifact(*artifact, reader_run_id=reader.run_id):
+                        raise AssertionError('An unrelated run read a verified artifact')
+                except CodeOutputError as error:
+                    assert str(error) == 'No artifact grant for this run'
+                grant_artifact_read(*artifact, reader.run_id)
+                with open_code_artifact(*artifact, reader_run_id=reader.run_id) as file:
+                    assert file.read() == b'count\n1\n'
+                cases['cross_run_artifact_without_grant'] = 'refused'
+                cases['named_grant'] = 'verified_read'
+                cases['reopen_after_write_session'] = reopened['disposition']
             observation = code_run_evidence(RunContext(str(root), run_id=run.run_id))['stages'][0]
             expected_status = ('published' if expected is None else
                                'invalid_output' if expected == 'declared type' else 'worker_failed')

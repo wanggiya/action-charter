@@ -8,6 +8,17 @@ It incorporates the agent draft `tmp/p2-closeout/final-WB5eDP/PHASE_3_PLAN.draft
 Background: [workflow runtime](WORKFLOW_RUNTIME.md), [platform direction §3 workers](PLATFORM_DIRECTION.md#3-workers-one-control-layer-several-kinds-of-worker),
 [server autonomy](SERVER_AUTONOMY_DESIGN.md).
 
+The owner approved engineering closeout with outstanding release
+qualification carried forward. See the [Phase 3 closeout](../PHASE_3_CLOSEOUT.md)
+for gate status and the release work that remains.
+
+## Approved Phase 3 scope
+
+The owner approved moving the governed document corpus and mixed
+registered-operation/Python resume to Phase 4. Document benchmark group D
+moves with the corpus. Phase 3 retains Python-only resume and Studio
+artifact evidence. The Phase 3 benchmarks cover v1 and groups C, B and R.
+
 ## Current delivery order
 
 1. Verify saved-plan opening through Studio, its proxy and the API on the
@@ -33,7 +44,7 @@ Every run gets its own **workspace**: read-only input snapshots, a private
 **process area** where work happens, and an **outcome area** that receives only
 **verified** results. On top of this, the model may propose **its own code** (the
 main breadth strategy), a stopped run can **resume from its last verified step**, and
-the policy-analysis workload gets a **governed document corpus**.
+the policy-analysis workload will get a **governed document corpus** in Phase 4.
 
 Core principle unchanged: the model proposes (plans, code, branches); deterministic
 software authorizes, runs in the sandbox, verifies, promotes and records evidence.
@@ -233,9 +244,9 @@ One issue → one branch → one small PR each. IDs for issues and branches (`fe
 | P3-5 | **Code step** (§3.3): plan schema, policy checks, approval binding, code-worker image, agent skill | P3-2, P3-3 | Code change ⇒ new approval required; out-of-scope input refused before launch; image digest in receipt; fixture + real-model proposal recorded | B |
 | P3-6 | **Verify, promote, grant** (§3.4–3.5): output contracts, promoter, ledger records, `ReadGrant` in one access path | P3-2, P3-5 | Correct artifact promoted with provenance; wrong artifact stays rejected; unrelated run cannot read either; CLI/HTTP/MCP parity test | B |
 | P3-7 | **Verified resume, suspension, branches, live graph status** (§3.6) | P3-2, P3-6 | Each mismatch case (input, output, approval expired, plan changed, image changed) refused with reason; unchanged case resumes and equals an uninterrupted run; write step never repeated; suspend/continue works; branch taken only by declared predicate | C |
-| P3-8 | **Document corpus** (§3.7): fetch worker, extraction, quote locator | P3-3, P3-4; D3 | Captured source reopened offline; quote found by page/offset; out-of-scope domain refused with zero requests; injected instruction in a document not followed | D |
+| P3-8 | **Document corpus, deferred to Phase 4** (§3.7): fetch worker, extraction, quote locator | P3-3, P3-4; D3 | Captured source reopened offline; quote found by page/offset; out-of-scope domain refused with zero requests; injected instruction in a document not followed | D |
 | P3-9 | **Studio + CLI run workspace view** (§3.8) | P3-6, P3-7 | Same run, same facts in Studio and CLI; browser check; no protected content shown | E |
-| P3-10 | **Benchmark suite v2**: v1 + groups C (code, ~6 tasks incl. current failures `h-join`, `h-quality`), B (boundary, ~6), R (resume, ~4), D (documents, ~3); fixture + real-model runs | P3-5…P3-8 (definitions can start at P3-2) | v2 definitions frozen; real-model results labelled; v1 not below the Phase 2 closeout (17 passes, no lost pass) | E |
+| P3-10 | **Benchmark suite v2**: v1 + groups C (code, ~6 tasks incl. current failures `h-join`, `h-quality`), B (boundary, ~6), R (resume, ~4); fixture + real-model runs | P3-5…P3-7 (definitions can start at P3-2) | v2 definitions frozen; real-model results labelled; v1 not below the Phase 2 closeout (17 passes, no lost pass) | E |
 | P3-11 | **Phase 3 closeout**: exit journey + `docs/PHASE_3_CLOSEOUT.md` | All | Exit criteria (§6) mapped to evidence; limits listed; README, showcase, and release materials rehearsed | — |
 
 Parallel work: at most three agents at a time (A, B, then C/D/E), each in its own
@@ -249,7 +260,7 @@ worktree. P3-2 and P3-1 can start together; C and D start after A and B reach P3
 | **M3-B Isolated run** (3.2) | P3-2, P3-3, P3-4 | Diabetes journey still 5/5 on the new runtime; boundary suite all blocked |
 | **M3-C Model code, verified** (3.3) | P3-5, P3-6 | Approve a model-written Python step in Studio; good output promoted, bad output rejected with reasons |
 | **M3-D Interrupt and resume** (3.4) | P3-7 | Kill a run mid-way, resume it; a changed input is refused; write not repeated |
-| **M3-E Document corpus** (3.5) | P3-8 | Governors/senators sources captured; quote located by page |
+| **M3-E Document corpus, deferred to Phase 4** (3.5) | P3-8 | Governors/senators sources captured; quote located by page |
 | **M3-F Exit** | P3-9, P3-10, P3-11 | One retained journey, suite v2 results, README, showcase and release packet |
 
 ## 6. Phase 3 exit criteria (measurable)
@@ -261,8 +272,7 @@ worktree. P3-2 and P3-1 can start together; C and D start after A and B reach P3
    across all runs.
 4. Resume: every mismatch case refused with a reason; unchanged resume equals the
    uninterrupted result; **no write executed twice**.
-5. Corpus: quote located offline for each captured source; out-of-scope fetch refused
-   with zero network requests; injection case passes.
+5. Deferred to Phase 4 with the document corpus and document benchmark group.
 6. One retained end-to-end journey (diabetes or GIS) shows isolated execution,
    interruption + resume, verified promotion and a scoped read, identical in Studio and CLI.
 7. Suite v1 not below the Phase 2 closeout; `make test`, strict layers, compatibility,

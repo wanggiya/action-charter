@@ -1,3 +1,28 @@
+# Work resume — Phase 3 integration and qualification
+
+PRs #121 and #122 merged the workspace, Docker runtime, reviewed Python
+execution, artifact access and Python resume into main at `2a7ff8c`.
+The integration candidate passed 3,393 Python tests and GitHub checks.
+
+The real Docker synthetic qualification passed again on merged main.
+The extended run refused an unrelated artifact reader, allowed a named
+grant, and reverified the completed output after the authorizing session
+ended. Its result is in `tmp/p3-qualification/docker-scoped-reopen.json`.
+The real-model v1 comparison completed on the same revision with local
+qwen3.5:9b and the Phase 2 settings. All 17 previously passing tasks
+passed again. The other outcomes were two check failures, four deadlines,
+one skip and three unsupported cases. The v1 comparison met the
+pass-retention criterion. Benchmark v2 remains open. Evidence is under
+`tmp/p3-qualification/` in the main checkout.
+
+The owner approved engineering closeout and carried the remaining
+qualification gates forward. See the [Phase 3 closeout](../docs/PHASE_3_CLOSEOUT.md)
+for Docker, benchmark v2, laptop concurrency, and owner Studio acceptance. The owner approved moving the
+corpus, document benchmark group D, and mixed registered-operation/Python
+resume to Phase 4. The qualified real-model running-total
+task used synthetic data and the shared review services. Chromium
+reopening was verified separately with a test-worker fixture.
+
 # Work resume — Phase 3 code-step preflight (2026-12-05)
 
 The persistent Phase 3 regression rerun is at

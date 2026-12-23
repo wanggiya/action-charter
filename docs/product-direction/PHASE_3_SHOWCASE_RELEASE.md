@@ -87,3 +87,14 @@ real-data task and a known error case. Measure time to a correct result,
 manual interventions, correctness and whether each detects the error.
 Keep the existing comparison schedule. If the workflow shows little advantage,
 evaluate making the verification service available to other agents over MCP.
+
+### Diabetes reference for Studio acceptance
+
+Use the same full diabetes CSV as the read-only inspection. Compute the
+number of distinct nonblank patient IDs and the number of those patients
+with at least one encounter whose readmission code is `<30`. The denominator
+is distinct patients in this file. A local CSV reference counted 101,766
+encounters, 71,518 distinct patients, and 8,834 patients with at least one
+`<30` encounter. Use this task for the Python acceptance gate if the
+Planner proposes the reviewed Python operation. Save the reviewed output
+and reopen the same run after refresh. Keep the output to aggregate counts.
