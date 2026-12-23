@@ -39,6 +39,12 @@ Detailed plan with task IDs: [PHASE_3_PLAN.md](PHASE_3_PLAN.md) (2026-12-04). St
 
 ## Phase 4 — one runtime, measured agent modes
 
+Phase 4 includes the deferred document corpus, its benchmark group D, and
+mixed registered-operation/Python resume. Build the corpus before the policy
+analysis showcase, and qualify mixed resume using a verified handoff from a
+registered operation to an approved Python step.
+
+
 Use the Phase 3 workspace and evidence contracts for both modes. Reuse the existing role controls. Keep single-agent as the Personal default. [Agent modes and phase exits](WORKING_METHOD.md) · [Policy-analysis workload](SHOWCASE_WORKLOADS.md)
 
 | Slice | Deliverable and dependency | Evidence to retain |
@@ -46,7 +52,7 @@ Use the Phase 3 workspace and evidence contracts for both modes. Reuse the exist
 | 4.1 Establish a single-agent reference | Run one spatial task and one document task with a single model agent and the governed Executor. | Record proposed operations, model calls, artifacts, checks, latency and resource use for repeatable inputs. |
 | 4.2 Qualify role handoffs | Repeat 4.1 with separate Planner and Critic responsibilities over the same runtime. Pass scoped evidence references between roles. | The Critic can identify a seeded error. An unavailable reviewer leaves execution facts intact. Both modes enforce identical permissions. |
 | 4.3 Test a routing decision | Compare both modes on the same held-out tasks and budgets. Agree the correctness, latency and cost criteria before evaluating defaults. | Publish per-task paired outcomes, including inconclusive cases. Enable a multi-agent default only for workload classes with demonstrated benefit. Record the reason for each mode choice. |
-| 4.4 Complete the policy-analysis showcase | Using 3.5 and 4.2, extract positions and citations from the approved policy corpus. Score against the owner-labelled gold set. | A reviewer can locate each quoted passage, identify unsupported claims or abstentions, and compare both modes against the same labels. Retain the per-official evidence and topic map. |
+| 4.4 Complete the policy-analysis showcase | Using the deferred corpus and 4.2, extract positions and citations from the approved policy corpus. Score against the owner-labelled gold set. | A reviewer can locate each quoted passage, identify unsupported claims or abstentions, and compare both modes against the same labels. Retain the per-official evidence and topic map. |
 
 **Phase exit:** A user can run the same task in either mode and inspect comparable results. The evidence supports the selected defaults and documents their limits.
 
